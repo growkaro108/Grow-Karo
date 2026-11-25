@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { errorMessage } from "@/components/Message";
 
 export default function AddUser({
@@ -67,6 +67,28 @@ export default function AddUser({
       setDeletingNomineeId(null);
     }
   };
+
+//generate email
+//  useEffect(() => {
+//   let name=newUserForm.name;
+//     if (!name || !name.trim()) {
+//       setGeneratedEmail("");
+//       return;
+//     }
+
+//     // First name nikaalein, lowercase karein, aur spaces/special chars hata kar clean karein
+//     // Common salutations / titles ko start se hataein (dot ke saath ya bina dot ke)
+//   const cleanedName = name
+//     .trim().toLowerCase()
+//     .replace(/^(mr|mrs|ms|miss|dr|prof|shri|smt|kumari|kumar|md|)\.?\s+/i, "");
+
+//   const firstName = cleanedName
+//     .split(/\s+/)[0]
+//     ?.toLowerCase()
+//     .replace(/[^a-z0-9]/g, "");
+// setGeneratedEmail(`${firstName}@growwkaro.com`);
+    
+//   }, [newUserForm.name]);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 px-4 backdrop-blur-sm">
@@ -143,7 +165,7 @@ export default function AddUser({
                 Password
                 <input
                   name="passwordHash"
-                  type="password"
+                  type="text"
                   value={newUserForm.passwordHash ?? ""}
                   onChange={updateNewUserForm}
                   required
@@ -387,7 +409,7 @@ export default function AddUser({
                       name="nominee.name"
                       value={newUserForm["nominee.name"] ?? ""}
                       onChange={updateNewUserForm}
-                      placeholder="Anand Raj"
+                      placeholder="Alex Smith"
                       className="mt-1 w-full rounded-md border border-slate-700 bg-slate-900 px-2.5 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-teal-500 focus:outline-none"
                     />
                   </label>
@@ -401,6 +423,7 @@ export default function AddUser({
                     >
                       <option value="">Select</option>
                       <option value="Father">Father</option>
+                      <option value="Uncle">Uncle</option>
                       <option value="Mother">Mother</option>
                       <option value="Husband">Husband</option>
                       <option value="Wife">Wife</option>
@@ -422,7 +445,7 @@ export default function AddUser({
                       placeholder="763274623266"
                       className="mt-1 w-full rounded-md border border-slate-700 bg-slate-900 px-2.5 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-teal-500 focus:outline-none"
                       maxLength="12"
-                      inputMode="numeric"
+                      type="number"
                       pattern="[0-9]*"
                     />
                   </label>

@@ -4,7 +4,22 @@ export const currency = (n) =>
     currency: "INR",
     maximumFractionDigits: 0,
   }).format(n);
+export const toDateKey = (value) => {
+  if (value == null || value === "") return null;
 
+  if (typeof value === "string") {
+    const match = value.match(/^(\d{4}-\d{2}-\d{2})/);
+    if (match) return match[1];
+  }
+
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+};
 export const isValidDate = (value) => {
   if (!value) return false;
 
@@ -30,7 +45,7 @@ export const isValidDate = (value) => {
   // Handle Date instances or valid timestamps
   const date = value instanceof Date ? value : new Date(value);
   return !Number.isNaN(date.getTime());
-}
+};
 export const getSipPremium = (bond) => {
   if (String(bond?.sipFrequency || "").toUpperCase() === "DAILY") {
     return null;
