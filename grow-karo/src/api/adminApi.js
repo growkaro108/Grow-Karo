@@ -3,6 +3,28 @@ import { apiRequest } from "./apiClient";
 
 const END_POINT = "/admin/";
 
+export async function getEmployeesApi() {
+  return apiRequest(`${END_POINT}employees`);
+}
+
+export async function getEmployeeTabsApi() {
+  return apiRequest(`${END_POINT}employees/tabs`);
+}
+
+export async function createEmployeeApi(payload) {
+  return apiRequest(`${END_POINT}employees`, {
+    method: "POST",
+    body: payload,
+  });
+}
+
+export async function updateEmployeeApi(id, payload) {
+  return apiRequest(`${END_POINT}employees/${encodeURIComponent(id)}`, {
+    method: "PUT",
+    body: payload,
+  });
+}
+
 export async function createScheme(payload) {
   return await apiRequest(`${END_POINT}scheme/create`, {
     method: "POST",

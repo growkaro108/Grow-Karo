@@ -7,11 +7,13 @@ import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
 import com.growkaro.backend.security.JwtAuthenticationEntryPoint;
 import com.growkaro.backend.security.JwtAuthenticationFilter;
+import com.growkaro.backend.security.EmployeeTabAuthorizationManager;
 
 
 
@@ -21,11 +23,15 @@ public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final JwtAuthenticationEntryPoint jwtAuthenticationEntryPoint;
+    private final EmployeeTabAuthorizationManager employeeTabAuthorizationManager;
 
 
-        public SecurityConfig(JwtAuthenticationFilter jwtAuthenticationFilter, JwtAuthenticationEntryPoint jwtAuthenticationEntryPoint) {
+        public SecurityConfig(JwtAuthenticationFilter jwtAuthenticationFilter,
+                JwtAuthenticationEntryPoint jwtAuthenticationEntryPoint,
+                EmployeeTabAuthorizationManager employeeTabAuthorizationManager) {
                 this.jwtAuthenticationFilter = jwtAuthenticationFilter;
                 this.jwtAuthenticationEntryPoint = jwtAuthenticationEntryPoint;
+                this.employeeTabAuthorizationManager = employeeTabAuthorizationManager;
         }
 
 
@@ -42,6 +48,7 @@ public class SecurityConfig {
 
                         // 2. Public health, assets, and informational endpoints
                         .requestMatchers(
+                                "/api/employee/login",
                                 "/actuator/prometheus", "/actuator/health", "/actuator/info",
                                 "/api/health", "/health",
                                 "/api/home1-graph", "/home1-graph",
@@ -80,7 +87,10 @@ public class SecurityConfig {
                         ).permitAll()
 
                         // 5. Admin role-restricted endpoints
-                        .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                        .requestMatchers("/api/admin/employees/**").hasRole("ADMIN")
+                        .requestMatchers("/api/admin/**").access((authentication, context) ->
+                                new AuthorizationDecision(employeeTabAuthorizationManager.isAllowed(
+                                        authentication.get(), context.getRequest().getRequestURI())))
 
                         // 6. User endpoints
                         .requestMatchers("/api/user/**").hasAnyRole("GRAHAK", "ADMIN")

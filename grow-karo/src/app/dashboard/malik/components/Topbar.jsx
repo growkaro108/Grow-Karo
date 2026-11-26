@@ -3,7 +3,13 @@ import NotificationDropdown from "./Notifications";
 import { useEffect, useRef, useState } from "react";
 import ProfileDropdown from "./ProfileDropdown";
 
-export default function Topbar({ title, onMenuClick, activeTab, setActiveTab }) {
+export default function Topbar({
+  title,
+  onMenuClick,
+  activeTab,
+  setActiveTab,
+  canShowNotifications = true,
+}) {
   const [showNotifications, setShowNotifications] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
 
@@ -49,7 +55,8 @@ export default function Topbar({ title, onMenuClick, activeTab, setActiveTab }) 
           />
         </div>
         {/* 1. Bell Icon Trigger Node */}
-        <div className="relative" ref={notificationRef}>
+        {canShowNotifications && (
+          <div className="relative" ref={notificationRef}>
           <button
             type="button"
             onClick={() => {
@@ -79,7 +86,8 @@ export default function Topbar({ title, onMenuClick, activeTab, setActiveTab }) 
           >
             <NotificationDropdown />
           </div>
-        </div>
+          </div>
+        )}
 
         {/* 2. Avatar Profile Trigger Node */}
         <div className="relative" ref={profileRef}>

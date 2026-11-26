@@ -46,8 +46,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 if (email != null && SecurityContextHolder.getContext().getAuthentication() == null) {
                     UserPrincipal principal = UserPrincipal.createFromClaims(
                             userId != null ? userId : "",
-                            email,
                             name,
+                            email,
                             role != null ? role : "ROLE_GRAHAK");
 
                     UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(

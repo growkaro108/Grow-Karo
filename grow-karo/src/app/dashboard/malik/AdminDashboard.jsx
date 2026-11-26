@@ -7,14 +7,14 @@ import {
   Wallet,
   Ticket,
   Settings2,
-  Contact,
   ScrollText,
   ClipboardCheck,
-  User2Icon,
   MessageCircleQuestionMark,
   ShieldQuestionMark,
   BarChart3,
   Timer,
+  UserGroup,
+  Users,
 } from "lucide-react";
 import {
   Chart as ChartJS,
@@ -34,6 +34,7 @@ import OverviewTab from "./components/OverviewTab";
 import TabLoader from "../../../loader/TabLoader";
 import dynamic from "next/dynamic";
 import { adminContext } from "@/context/AdminContext";
+import { userContext } from "@/context/UserContext";
 const MaturingSchemesPanel = dynamic(
   () => import("./components/MaturingSchemesPanel"),
   {
@@ -100,6 +101,10 @@ const ContactsComponent = dynamic(() => import("./components/Contact"), {
   loading: () => <TabLoader message={"Loading contacts..."} />,
   ssr: false,
 });
+const EmployeeManagement = dynamic(() => import("./components/Employee/Index"), {
+  loading: () => <TabLoader message={"Loading employees..."} />,
+  ssr: false,
+});
 const Settings = dynamic(() => import("./components/Settings"), {
   loading: () => <TabLoader message={"Loading settings..."} />,
   ssr: false,
@@ -120,12 +125,13 @@ const NAV_ITEMS = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
   { id: "activity", label: "Activity Log", icon: Activity },
   { id: "maturity", label: "Near Maturity", icon: Timer },
+  { id: "employee", label: "Employee", icon: Users },
   { id: "withdrawals", label: "Withdrawals", icon: Wallet },
   { id: "plans", label: "Schemes", icon: ScrollText },
   { id: "SchemeAuditHistory", label: "Scheme Audit History", icon: ShieldQuestionMark },
   { id: "approvals", label: "Enrollment Approvals", icon: ClipboardCheck },
   { id: "remitter", label: "Remitters", icon: Ticket },
-  { id: "user", label: "User Management", icon: User2Icon },
+  { id: "user", label: "User Management", icon: UserGroup },
   { id: "issues", label: "User Issues", icon: MessageCircleQuestionMark },
   { id: "reports", label: "Reports", icon: BarChart3 },
   // { id: "contacts", label: "Contacts⏱️", icon: Contact },
@@ -133,11 +139,24 @@ const NAV_ITEMS = [
 ];
 
 export default function AdminPanel() {
-  const [activeTab, setActiveTab] = useState("user");
+  const { authUser } = use(userContext);
+  const isEmployee = authUser?.role === "EMPLOYEE";
+  const allowedTabs = useMemo(() => authUser?.allowedTabs ?? [], [authUser?.allowedTabs]);
+  const navItems = useMemo(
+    () => NAV_ITEMS.filter((item) =>
+      isEmployee ? item.id !== "employee" && allowedTabs.includes(item.id) : true,
+    ),
+    [allowedTabs, isEmployee],
+  );
+  const initialTab = navItems[0]?.id ?? "overview";
+  const [requestedTab, setRequestedTab] = useState(() => isEmployee ? initialTab : "user");
+  const activeTab = isEmployee && !navItems.some((item) => item.id === requestedTab)
+    ? initialTab
+    : requestedTab;
   const [loading, setLoading] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  // const [toast, setToast] = useState(null);
   const { LoadCodes, toast, showToast } = use(adminContext);
+  const shouldLoadCodes = !isEmployee || allowedTabs.includes("remitter");
 
   const [withdrawals, setWithdrawals] = useState([]);
   const [issues, setIssues] = useState([]);
@@ -148,18 +167,18 @@ export default function AdminPanel() {
   // };
 
   const handleNavigate = (id) => {
-    if (id === activeTab) return;
+    if (id === activeTab || !navItems.some((item) => item.id === id)) return;
     setLoading(true);
     setTimeout(() => {
-      setActiveTab(id);
+      setRequestedTab(id);
       setLoading(false);
     }, 350);
   };
 
   //load esentaial data for each tab
   useEffect(() => {
-    LoadCodes(); //loading all remitters on mount
-  }, [LoadCodes]);
+    if (shouldLoadCodes) LoadCodes();
+  }, [LoadCodes, shouldLoadCodes]);
 
   const handleWithdrawalDecision = (id, action) => {
     setWithdrawals((prev) =>
@@ -198,6 +217,8 @@ export default function AdminPanel() {
     reports: "Reports",
     maturity: "Maturing Schemes",
     settings: "Admin Settings",
+    employee: "Employee Management",
+    SchemeAuditHistory: "Scheme Audit History",
   };
 
   return (
@@ -208,15 +229,16 @@ export default function AdminPanel() {
         counts={counts}
         mobileOpen={mobileNavOpen}
         onCloseMobile={() => setMobileNavOpen(false)}
-        navItems={NAV_ITEMS}
+        navItems={navItems}
       />
 
       <div className="flex min-w-0 flex-1 flex-col">
         <Topbar
           title={titles[activeTab]}
           activeTab={activeTab}
-          setActiveTab={setActiveTab}
+          setActiveTab={setRequestedTab}
           onMenuClick={() => setMobileNavOpen(true)}
+          canShowNotifications={!isEmployee || allowedTabs.includes("overview")}
         />
 
         <main className="scrollbar-thin flex-1 overflow-y-auto px-4 py-6 sm:px-6">
@@ -227,6 +249,7 @@ export default function AdminPanel() {
               {activeTab === "overview" && <OverviewTab />}
               {activeTab === "activity" && <ActivityTab />}
               {activeTab === "maturity" && <MaturingSchemesPanel />}
+              {activeTab === "employee" && !isEmployee && <EmployeeManagement />}
 
               {activeTab === "withdrawals" && (
                 <WithdrawalsTab

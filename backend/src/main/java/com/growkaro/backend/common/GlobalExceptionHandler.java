@@ -5,6 +5,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 
@@ -50,6 +51,14 @@ public class GlobalExceptionHandler {
                         fe -> fe.getDefaultMessage() == null ? "Invalid value" : fe.getDefaultMessage(),
                         (a, b) -> a)));
         return ResponseEntity.badRequest().body(errorResponse);
+    }
+
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<Map<String, Object>> handleResponseStatusException(ResponseStatusException e) {
+        Map<String, Object> errorResponse = new HashMap<>();
+        errorResponse.put("timestamp", Instant.now().toString());
+        errorResponse.put("message", e.getReason() == null ? "Request failed" : e.getReason());
+        return ResponseEntity.status(e.getStatusCode()).body(errorResponse);
     }
 
     /**

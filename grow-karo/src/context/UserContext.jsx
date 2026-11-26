@@ -19,6 +19,7 @@ import {
   getNominees,
   logoutApi,
 } from "../../services/grahakService";
+import { employeeLogout } from "@/api/employeeApi";
 import { useLoader } from "./LoaderContext";
 import { storage } from "../../services/storageService";
 import { getAllPlans } from "@/api/generalApi";
@@ -164,11 +165,14 @@ export const UserProvider = ({ children }) => {
         );
         if (response) {
           showLoader("Logging out...");
-          const response = await logoutApi(authUser?.id, authUser?.name);
-          // console.log("logout response", response)
-          if (response.status !== "success") {
-            errorMessage("Logout failed", "Logout");
-            return;
+          if (authUser?.role === "EMPLOYEE") {
+            await employeeLogout();
+          } else {
+            const response = await logoutApi(authUser?.id, authUser?.name);
+            if (response.status !== "success") {
+              errorMessage("Logout failed", "Logout");
+              return;
+            }
           }
           await deleteSecureCookie("authToken");
           const status = await deleteSecureCookie("authUser");

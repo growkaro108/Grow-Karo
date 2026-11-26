@@ -85,12 +85,16 @@ public class JwtService {
     }
 
     public String generateToken(String userId, String email, String role, Map<String, Object> additionalClaims) {
+        return generateToken(userId, email, role, additionalClaims, new Date(System.currentTimeMillis() + jwtExpirationMs));
+    }
+
+    public String generateToken(String userId, String email, String role, Map<String, Object> additionalClaims,
+            Date expiryDate) {
         Map<String, Object> claims = new HashMap<>(additionalClaims);
         claims.put("userId", userId);
         claims.put("role", role != null && role.startsWith("ROLE_") ? role : "ROLE_" + role);
 
         Date now = new Date();
-        Date expiryDate = new Date(now.getTime() + jwtExpirationMs);
 
         return Jwts.builder()
                 .claims(claims)

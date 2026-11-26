@@ -47,7 +47,7 @@ const Dashboard = () => {
     }
   }, [shouldRedirect, router]);
 
-  if (isAdmin) return <AdminDashboard />;
+  if (isAdmin || authUser?.role === "EMPLOYEE") return <AdminDashboard />;
   if (authUser) return <UserDashboard />;
   if (authRemitter) return <RemitterDashboard />;
 

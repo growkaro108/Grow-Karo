@@ -564,11 +564,11 @@ public class General {
     }
 
     public String adminName() {
-        String name = redisService.getValue("malik").toString();
-        if (name == null || name.isEmpty()) {
+        Object adminName = redisService.getValue("malik");
+        if (adminName == null || adminName.toString().isBlank()) {
             return null;
         }
-        return name;
+        return adminName.toString();
     }
 
     public String adminId() {
