@@ -14,18 +14,23 @@ import {
   HandCoins,
   User,
   Pencil,
+  IdCardIcon,
 } from "lucide-react";
 import StatusPill from "./StatusPill";
 // import SchemeManagementPanel from "./SchemeManagementPanel";
 const SchemeManagementPanel = dynamic(() => import("./SchemeManagementPanel"), {
-  loading: () => <div className="border border-gray-400 rounded-2xl border-dashed animate-pulse h-[90%] w-[90%] mx-auto" />,
+  loading: () => (
+    <div className="border border-gray-400 rounded-2xl border-dashed animate-pulse h-[90%] w-[90%] mx-auto" />
+  ),
   ssr: false,
 });
 // import EnrolledSchemes from "./EnrolledSchemes";
 // import AddUser from "./AddUser";
 //dynamic lazy load of add user form to avoid SSR issues with react-hook-form  with proper skeleton
 const AddUser = dynamic(() => import("./AddUser"), {
-  loading: () => <div className="fixed inset-0 z-50 h-[90vh] w-lg flex items-center justify-center bg-slate-900/70 px-4 backdrop-blur-sm animate-pulse"></div>,
+  loading: () => (
+    <div className="fixed inset-0 z-50 h-[90vh] w-lg flex items-center justify-center bg-slate-900/70 px-4 backdrop-blur-sm animate-pulse"></div>
+  ),
   ssr: false,
 });
 import {
@@ -37,6 +42,7 @@ import {
   isValidDate,
   toDateInputValue,
   toDateKey,
+  formatEvery4Digits,
 } from "./format";
 import dynamic from "next/dynamic";
 import TabLoader from "@/loader/TabLoader";
@@ -59,11 +65,15 @@ import { adminContext } from "@/context/AdminContext";
 import { formatDate } from "../Activity/activityLogShared";
 
 const CertificateLightbox = dynamic(() => import("../Certificatelightbox"), {
-  loading: () => <div className="fixed inset-0 z-60 mt-16 flex items-center justify-center p-4 sm:p-8 border border-gray-400 rounded-2xl border-dashed animate-pulse h-[70%] w-[90%] mx-auto" />,
+  loading: () => (
+    <div className="fixed inset-0 z-60 mt-16 flex items-center justify-center p-4 sm:p-8 border border-gray-400 rounded-2xl border-dashed animate-pulse h-[70%] w-[90%] mx-auto" />
+  ),
   ssr: false,
 });
 const EnrolledSchemes = dynamic(() => import("./EnrolledSchemes"), {
-  loading: () => <div className="mb-3 flex items-center justify-between border border-gray-400 rounded-2xl border-dashed animate-pulse h-[90%] w-[90%] mx-auto" />,
+  loading: () => (
+    <div className="mb-3 flex items-center justify-between border border-gray-400 rounded-2xl border-dashed animate-pulse h-[90%] w-[90%] mx-auto" />
+  ),
   ssr: false,
 });
 /* ------------------------------------------------------------------ */
@@ -146,14 +156,14 @@ async function prepareBondUpload(file) {
     if (!context) throw new Error("Could not prepare the selected image.");
 
     // टेक्स्ट की क्लेरिटी बनाए रखने के लिए क्वालिटी कभी भी 0.80 से नीचे न जाए
-    const qualityLevels = [0.90, 0.85, 0.80]; 
+    const qualityLevels = [0.9, 0.85, 0.8];
 
     while (true) {
       canvas.width = width;
       canvas.height = height;
       // टेक्स्ट को और शार्प रेंडर करने के लिए
       context.imageSmoothingEnabled = true;
-      context.imageSmoothingQuality = 'high';
+      context.imageSmoothingQuality = "high";
       context.drawImage(bitmap, 0, 0, width, height);
 
       for (const quality of qualityLevels) {
@@ -164,7 +174,7 @@ async function prepareBondUpload(file) {
               blob
                 ? resolve(blob)
                 : reject(new Error("Could not compress the selected image.")),
-            "image/webp", 
+            "image/webp",
             quality,
           );
         });
@@ -187,9 +197,9 @@ async function prepareBondUpload(file) {
           "This image cannot be reduced to the target size while keeping text readable. Please choose a smaller image.",
         );
       }
-      
+
       // साइज ज्यादा होने पर क्वालिटी गिराने के बजाय इमेज का साइज (Dimensions) थोड़ा और घटाएं
-      const scale = 0.80; 
+      const scale = 0.8;
       width = Math.max(1, Math.round(width * scale));
       height = Math.max(1, Math.round(height * scale));
     }
@@ -249,7 +259,10 @@ const calculateSchemeMaturity = (startDate, scheme) => {
   if (scheme?.planType === "PENSION") {
     return calculateMaturityDateInMonths(startDate, scheme.tenureMonths);
   }
-  if (!["SIP", "DAILY_DEPOSIT"].includes(scheme?.planType) || !Number(scheme.tenureMonths)) {
+  if (
+    !["SIP", "DAILY_DEPOSIT"].includes(scheme?.planType) ||
+    !Number(scheme.tenureMonths)
+  ) {
     return calculateMaturityDate(startDate, scheme?.tenure);
   }
   if (!startDate) return "";
@@ -272,7 +285,9 @@ const calculateSchemeMaturity = (startDate, scheme) => {
 
 const isQuarterlyFd = (scheme) =>
   String(scheme?.planType ?? "").toUpperCase() === "FD" &&
-  String(scheme?.payoutFrequency ?? "").trim().toLowerCase() === "quarterly";
+  String(scheme?.payoutFrequency ?? "")
+    .trim()
+    .toLowerCase() === "quarterly";
 
 const buildQuarterlyProfitLedger = (
   paidAmountValue,
@@ -342,7 +357,7 @@ export default function UserDrawer({ user, onClose, onSaved }) {
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileForm, setProfileForm] = useState({});
 
-  // Shared add / edit form. editingBond === null  -> add mode
+  // Shared add / edit form.editingBond === null  -> add mode
   const [form, setForm] = useState(emptyForm);
   const [addFormOpen, setAddFormOpen] = useState(false);
   const [editingBond, setEditingBond] = useState(null);
@@ -457,9 +472,9 @@ export default function UserDrawer({ user, onClose, onSaved }) {
               (bond.sipLedger?.length
                 ? bond.sipLedger
                 : makeSipSchedule(
-                  toDateInputValue(bond.paidDate || bond.enrollmentDate),
-                  bond,
-                )) ?? []
+                    toDateInputValue(bond.paidDate || bond.enrollmentDate),
+                    bond,
+                  )) ?? []
             ).map((e) => ({
               ...e,
               paidAmount: e.paidAmount ?? 0,
@@ -557,10 +572,10 @@ export default function UserDrawer({ user, onClose, onSaved }) {
           updated.sipLedger =
             name === "paidDate" && current.sipLedger?.length
               ? current.sipLedger.map((row, index) =>
-                row._autoGenerated && generated[index]
-                  ? { ...generated[index], dueAmount: row.dueAmount }
-                  : row,
-              )
+                  row._autoGenerated && generated[index]
+                    ? { ...generated[index], dueAmount: row.dueAmount }
+                    : row,
+                )
               : generated;
         } else {
           updated.sipLedger = [];
@@ -613,11 +628,11 @@ export default function UserDrawer({ user, onClose, onSaved }) {
       sipLedger: current.sipLedger.map((row, rowIndex) =>
         rowIndex === index
           ? {
-            ...row,
-            [field]: value,
-            ...(field === "installmentDate" ? { dueDate: value } : {}),
-            _autoGenerated: false,
-          }
+              ...row,
+              [field]: value,
+              ...(field === "installmentDate" ? { dueDate: value } : {}),
+              _autoGenerated: false,
+            }
           : row,
       ),
     }));
@@ -680,17 +695,17 @@ export default function UserDrawer({ user, onClose, onSaved }) {
         i === index ? { ...entry, [field]: value } : entry,
       ),
     }));
-//if value is provided, use it; otherwise, add a blank row
+  //if value is provided, use it; otherwise, add a blank row
   const addFormLedgerRow = (type) => (value) =>
-  setForm((current) => {
-    const key = LEDGER[type].key;
-    const newRow = value !== undefined ? value : LEDGER[type].blank();
+    setForm((current) => {
+      const key = LEDGER[type].key;
+      const newRow = value !== undefined ? value : LEDGER[type].blank();
 
-    return {
-      ...current,
-      [key]: [...current[key], newRow],
-    };
-  });
+      return {
+        ...current,
+        [key]: [...current[key], newRow],
+      };
+    });
 
   // Edit button on a bond: load it into the shared form
   const startEditingScheme = (bond) => {
@@ -872,18 +887,18 @@ export default function UserDrawer({ user, onClose, onSaved }) {
               0,
             )
           : selectedScheme?.planType === "SIP"
-          ? form.sipLedger.reduce(
-            (total, row) => total + Number(row.paidAmount || 0),
-            0,
-          )
-          : Number(form.paidAmount),
+            ? form.sipLedger.reduce(
+                (total, row) => total + Number(row.paidAmount || 0),
+                0,
+              )
+            : Number(form.paidAmount),
       paidDate: form.paidDate,
       maturityDate: form.maturityDate,
       ...(selectedScheme?.planType === "PENSION"
         ? {
-          profitPercentage: Number(form.profitPercentage),
-          tenureMonths: Number(form.tenureMonths),
-        }
+            profitPercentage: Number(form.profitPercentage),
+            tenureMonths: Number(form.tenureMonths),
+          }
         : {}),
     };
     const ledgers = {
@@ -918,7 +933,10 @@ export default function UserDrawer({ user, onClose, onSaved }) {
               ...(includeDailyDepositLedger
                 ? {
                     dailyDepositLedger: form.dailyDepositLedger
-                      .filter((deposit) => deposit.depositDate || deposit.depositAmount)
+                      .filter(
+                        (deposit) =>
+                          deposit.depositDate || deposit.depositAmount,
+                      )
                       .map((deposit) => ({
                         depositDate: deposit.depositDate,
                         depositAmount: Number(deposit.depositAmount),
@@ -1053,7 +1071,7 @@ export default function UserDrawer({ user, onClose, onSaved }) {
 
   const saveSipLedger = async (userSchemeId) => {
     const bond = user?.enrolledSchemes?.find(
-      (item) => item.userSchemeId === userSchemeId
+      (item) => item.userSchemeId === userSchemeId,
     );
 
     const installments = sipLedgerEdits[userSchemeId] ?? [];
@@ -1102,7 +1120,10 @@ export default function UserDrawer({ user, onClose, onSaved }) {
 
     if (hasInvalidRow) {
       console.error("SIP Ledger Validation Failed:", failureReason);
-      errorMessage(failureReason || "Enter an installment date and a valid due and paid amount for every row.");
+      errorMessage(
+        failureReason ||
+          "Enter an installment date and a valid due and paid amount for every row.",
+      );
       return;
     }
 
@@ -1419,6 +1440,12 @@ export default function UserDrawer({ user, onClose, onSaved }) {
             </div>
             <div className="flex items-center gap-2 text-sm text-slate-300">
               <Mail className="h-4 w-4 text-slate-500" /> {user.email}
+            </div>
+            <div className="flex items-center gap-2 text-sm text-slate-300">
+              <IdCardIcon className="h-4 w-4 text-slate-500" />
+              {user.aadhaarNo.length == 12
+                ? formatEvery4Digits(user.aadhaarNo)
+                : "N/A"}
             </div>
             <div className="flex items-center gap-2 text-sm text-slate-300">
               <Phone className="h-4 w-4 text-slate-500" />

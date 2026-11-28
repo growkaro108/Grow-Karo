@@ -4,6 +4,18 @@ export const currency = (n) =>
     currency: "INR",
     maximumFractionDigits: 0,
   }).format(n);
+
+export function keepLettersAndSpaces(str) {
+  return str.replace(/[^a-zA-Z\s]/g, "");
+}
+
+export function formatEvery4Digits(value) {
+  if (value == null) return "";
+  return String(value)
+    .replace(/\D/g, "") // keep digits only
+    .replace(/(\d{4})(?=\d)/g, "$1 ");
+}
+
 export const toDateKey = (value) => {
   if (value == null || value === "") return null;
 

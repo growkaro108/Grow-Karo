@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from "react";
+import React, { useRef, useState } from "react";
 import { errorMessage } from "@/components/Message";
+import { extractUserFieldsFromPdf } from "./pdfUserImport";
 
 export default function AddUser({
   handleCreateManualUser,
@@ -28,6 +29,31 @@ export default function AddUser({
   );
   const [savingNomineeId, setSavingNomineeId] = useState(null);
   const [deletingNomineeId, setDeletingNomineeId] = useState(null);
+  const [pdfImporting, setPdfImporting] = useState(false);
+  const [pdfDragActive, setPdfDragActive] = useState(false);
+  const [pdfImportStatus, setPdfImportStatus] = useState("");
+  const pdfInputRef = useRef(null);
+
+  const importPdf = async (file) => {
+    if (!file) return;
+    setPdfImporting(true);
+    setPdfImportStatus("Preparing PDF...");
+    try {
+      const fields = await extractUserFieldsFromPdf(file, setPdfImportStatus);
+      Object.entries(fields).forEach(([name, value]) => {
+        updateNewUserForm({ target: { name, value } });
+      });
+      setPdfImportStatus(
+        `Filled ${Object.keys(fields).length} fields. Check the values and enter any missing details.`,
+      );
+    } catch (error) {
+      setPdfImportStatus("");
+      errorMessage(error.message || "Unable to read this PDF.");
+    } finally {
+      setPdfImporting(false);
+      if (pdfInputRef.current) pdfInputRef.current.value = "";
+    }
+  };
 
   const updateNomineeField = (nomineeId, event) => {
     const { name, value } = event.target;
@@ -115,6 +141,54 @@ export default function AddUser({
         </div>
 
         <form onSubmit={handleCreateManualUser} className="space-y-5">
+          {!isEditing && (
+            <div
+              onDragOver={(event) => {
+                event.preventDefault();
+                setPdfDragActive(true);
+              }}
+              onDragLeave={() => setPdfDragActive(false)}
+              onDrop={(event) => {
+                event.preventDefault();
+                setPdfDragActive(false);
+                importPdf(event.dataTransfer.files[0]);
+              }}
+              className={`rounded-lg border border-dashed p-4 text-center transition ${
+                pdfDragActive
+                  ? "border-teal-400 bg-teal-400/10"
+                  : "border-slate-700 bg-slate-900/50"
+              }`}
+            >
+              <input
+                ref={pdfInputRef}
+                type="file"
+                accept="application/pdf,.pdf"
+                className="hidden"
+                onChange={(event) => importPdf(event.target.files[0])}
+              />
+              <button
+                type="button"
+                onClick={() => pdfInputRef.current?.click()}
+                disabled={pdfImporting}
+                className="rounded-md border border-teal-700/70 px-3 py-2 text-sm font-medium text-teal-300 transition hover:bg-teal-500/10 disabled:opacity-50"
+              >
+                {pdfImporting ? "Reading PDF..." : "Fill from PDF"}
+              </button>
+              <p className="mt-2 text-xs text-slate-400">
+                Choose or drop a bond PDF here (up to 5 pages, 15 MB).
+              </p>
+              <p className="mt-1 text-[11px] text-slate-500">
+                Scanned PDFs are read on this device. Password and marital status
+                are not on the bond; review all values before saving.
+              </p>
+              {pdfImportStatus && (
+                <p className="mt-2 text-xs text-teal-300" role="status">
+                  {pdfImportStatus}
+                </p>
+              )}
+            </div>
+          )}
+
           {/* ---- Core details (required) ---- */}
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="text-xs text-slate-400">
@@ -209,7 +283,7 @@ export default function AddUser({
             <input
               name="aadharNo"
               value={newUserForm.aadharNo ?? ""}
-              type="number"
+              type="text"
               maxLength="12"
               inputMode="numeric"
               pattern="[0-9]*"
@@ -445,7 +519,7 @@ export default function AddUser({
                       placeholder="763274623266"
                       className="mt-1 w-full rounded-md border border-slate-700 bg-slate-900 px-2.5 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-teal-500 focus:outline-none"
                       maxLength="12"
-                      type="number"
+                      type="text"
                       pattern="[0-9]*"
                     />
                   </label>
