@@ -2,7 +2,6 @@ package com.growkaro.backend.service;
 
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
 import org.springframework.security.crypto.bcrypt.BCrypt;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -13,6 +12,7 @@ import com.growkaro.backend.entity.Scheme;
 import com.growkaro.backend.entity.SupportIssue;
 import com.growkaro.backend.entity.User;
 import com.growkaro.backend.entity.UserScheme;
+import com.growkaro.backend.repository.MonthlyInvestmentTotal;
 import com.growkaro.backend.repository.RemitterRepository;
 import com.growkaro.backend.repository.SchemeRepository;
 import com.growkaro.backend.repository.SupportIssueRepository;
@@ -22,8 +22,13 @@ import com.growkaro.backend.repository.UserSchemeRepository;
 import lombok.extern.slf4j.Slf4j;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.Month;
+import java.time.format.TextStyle;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
@@ -74,34 +79,29 @@ public class ApiService {
                         "remitters", 0)));
     }
 
-    @Cacheable (value = "homeGraph", key = "#root.methodName")
+    @Cacheable(
+            value = "homeGraph",
+            key = "'rolling-12-months'",
+            unless = "#result == null || #result.get('status') != 'success'")
     @Transactional(readOnly = true)
     public Map<String, Object> homeGraph() {
-        try { // i want how much users invest in which mont like
-              // jan:10000,feb:20000,mar:30000,apr:40000,may:50000,jun:60000,jul:70000,aug:80000,sep:90000,oct:100000,nov:110000,dec:120000
-              // from userSchemes table
-              // 1.get all user scheme and sort by createdAt
-            List<UserScheme> userSchemes = userSchemeRepository.findMonthlyInvestmentData(PageRequest.of(0, 1000, Sort.by(Sort.Direction.DESC, "requestDate")));
-            //only get the last 12 months data
+        try {
+            LocalDate currentMonth = general.getCurrentDate().withDayOfMonth(1);
+            LocalDateTime startDate = currentMonth.minusMonths(11).atStartOfDay();
+            LocalDateTime endDate = currentMonth.plusMonths(1).atStartOfDay();
+            List<MonthlyInvestmentTotal> monthlyTotals = userSchemeRepository
+                    .findMonthlyInvestmentData(startDate, endDate);
+
             Map<String, BigDecimal> graph = new LinkedHashMap<>();
-            graph.put("jan", BigDecimal.ZERO);
-            graph.put("feb", BigDecimal.ZERO);
-            graph.put("mar", BigDecimal.ZERO);
-            graph.put("apr", BigDecimal.ZERO);
-            graph.put("may", BigDecimal.ZERO);
-            graph.put("jun", BigDecimal.ZERO);
-            graph.put("jul", BigDecimal.ZERO);
-            graph.put("aug", BigDecimal.ZERO);
-            graph.put("sep", BigDecimal.ZERO);
-            graph.put("oct", BigDecimal.ZERO);
-            graph.put("nov", BigDecimal.ZERO);
-            graph.put("dec", BigDecimal.ZERO);
-            for (UserScheme userScheme : userSchemes) {
-                String month = userScheme.getRequestDate().getMonth().name().toLowerCase().substring(0, 3);
-                graph.put(month, graph.get(month).add(userScheme.getPaidAmount()));
+            for (MonthlyInvestmentTotal monthlyTotal : monthlyTotals) {
+                BigDecimal totalInvestment = monthlyTotal.totalInvestment();
+                if (totalInvestment != null && totalInvestment.signum() != 0) {
+                    String month = Month.of(monthlyTotal.month())
+                            .getDisplayName(TextStyle.SHORT, Locale.ENGLISH)
+                            .toLowerCase(Locale.ROOT);
+                    graph.put(month, totalInvestment);
+                }
             }
-            // remove all entries from this map where value is zero
-            graph.entrySet().removeIf(entry -> entry.getValue().equals(BigDecimal.ZERO));
 
             return general.response("success", "Home graph loaded", graph);
         } catch (Exception e) {

@@ -1,6 +1,8 @@
 package com.growkaro.backend.entity;
 
 import com.fasterxml.jackson.annotation.JsonBackReference;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.growkaro.backend.common.UserSchemeCacheInvalidationListener;
 import com.growkaro.backend.enums.UserSchemeStatus;
 
 import lombok.Getter;
@@ -21,8 +23,12 @@ import org.hibernate.annotations.ColumnDefault;
 import org.hibernate.envers.Audited;
 import org.hibernate.envers.NotAudited;
 
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EntityListeners;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
@@ -31,14 +37,14 @@ import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OrderBy;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.PostLoad;
+import jakarta.persistence.PostPersist;
 import jakarta.persistence.PostUpdate;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
-import jakarta.persistence.CascadeType;
-import jakarta.persistence.CollectionTable;
-import jakarta.persistence.ElementCollection;
 import jakarta.persistence.OrderColumn;
-import jakarta.persistence.OneToMany;
+import jakarta.persistence.Transient;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotNull;
 
@@ -47,6 +53,7 @@ import jakarta.validation.constraints.NotNull;
 @NoArgsConstructor
 @ToString(exclude = { "user", "scheme", "profitLedger", "reedemLedger", "sipLedger" })
 @Entity
+@EntityListeners(UserSchemeCacheInvalidationListener.class)
 @Table(name = "user_schemes", indexes = {
         @Index(name = "idx_user_scheme_id", columnList = "userSchemeId"),
 // @Index(name = "idx_user_scheme_user_id", columnList = "userId"),
@@ -154,6 +161,30 @@ public class UserScheme {
     private String reinvestedIntoUserSchemeId = null;
 
     private LocalDateTime updatedAt;
+
+    @Transient
+    @JsonIgnore
+    private BigDecimal previousHomeGraphPaidAmount;
+
+    @Transient
+    @JsonIgnore
+    private Boolean previousHomeGraphApprovalStatus;
+
+    @PostLoad
+    @PostPersist
+    private void snapshotHomeGraphValues() {
+        previousHomeGraphPaidAmount = paidAmount;
+        previousHomeGraphApprovalStatus = isApproved;
+    }
+
+    public boolean homeGraphValuesChanged() {
+        boolean paidAmountChanged = previousHomeGraphPaidAmount == null
+                ? paidAmount != null
+                : paidAmount == null || previousHomeGraphPaidAmount.compareTo(paidAmount) != 0;
+        boolean approvalStatusChanged = !Objects.equals(previousHomeGraphApprovalStatus, isApproved);
+        snapshotHomeGraphValues();
+        return paidAmountChanged || approvalStatusChanged;
+    }
 
     @PrePersist
     protected void onCreate() {

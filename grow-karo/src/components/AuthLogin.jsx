@@ -26,8 +26,8 @@ export default function AuthLogin({ onSwitch }) {
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { showLoader, hideLoader } = useLoader();
-  const { setAuthUser } = use(userContext);
-  const { setAuthRemitter } = use(remitterContext);
+  const { authUser, setAuthUser } = use(userContext);
+  const { authRemitter, setAuthRemitter } = use(remitterContext);
 
   const validateEmail = (email) => {
     if (email.length < 10 || email.length > 100) return false;
@@ -214,13 +214,15 @@ export default function AuthLogin({ onSwitch }) {
             >
               Password
             </label>
-            {loginType !== "employee" && <button
-              type="button"
-              onClick={() => onSwitch && onSwitch("forgot")}
-              className="text-[11px] font-semibold text-blue-600 hover:underline"
-            >
-              Forgot password?
-            </button>}
+            {loginType !== "employee" && (
+              <button
+                type="button"
+                onClick={() => onSwitch && onSwitch("forgot")}
+                className="text-[11px] font-semibold text-blue-600 hover:underline"
+              >
+                Forgot password?
+              </button>
+            )}
           </div>
           <div className="relative">
             <input
@@ -248,29 +250,33 @@ export default function AuthLogin({ onSwitch }) {
         </div>
 
         {/* Login Button */}
-        <button
-          type="submit"
-          disabled={isSubmitting}
-          className="w-full h-12 bg-slate-950 hover:bg-slate-900 text-white rounded-full font-semibold text-sm transition-colors mt-4 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          {loginType === "remitter"
-            ? "Login as Remitter"
-            : loginType === "employee"
-              ? "Login as Employee"
-              : "Login"}
-        </button>
+        {!(authUser || authRemitter) && (
+          <button
+            type="submit"
+            disabled={isSubmitting}
+            className="w-full h-12 bg-slate-950 hover:bg-slate-900 text-white rounded-full font-semibold text-sm transition-colors mt-4 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {loginType === "remitter"
+              ? "Login as Remitter"
+              : loginType === "employee"
+                ? "Login as Employee"
+                : "Login"}
+          </button>
+        )}
       </form>
 
-      {loginType !== "employee" && <div className="mt-6 text-center text-xs text-slate-500">
-        Don&apos;t have an account?{" "}
-        <button
-          type="button"
-          onClick={() => onSwitch && onSwitch("signup")}
-          className="text-blue-600 font-semibold hover:underline"
-        >
-          Sign Up
-        </button>
-      </div>}
+      {loginType === "investor" && (
+        <div className="mt-6 text-center text-xs text-slate-500">
+          Don&apos;t have an account?{" "}
+          <button
+            type="button"
+            onClick={() => onSwitch && onSwitch("signup")}
+            className="text-blue-600 font-semibold hover:underline"
+          >
+            Sign Up
+          </button>
+        </div>
+      )}
     </div>
   );
 }

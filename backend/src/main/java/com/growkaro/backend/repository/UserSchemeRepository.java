@@ -2,6 +2,7 @@ package com.growkaro.backend.repository;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -153,15 +154,18 @@ public interface UserSchemeRepository extends JpaRepository<UserScheme, String> 
                         """)
         List<Map<String, Object>> findSchemeAumBreakdown();
 
-        //find last 12 months investment data from userSchemes table
+        // Aggregate in the database so the graph only transfers one value per month.
         @Query("""
-                        SELECT EXTRACT(MONTH FROM us.requestDate) AS month,
-                               COALESCE(SUM(us.paidAmount), 0) AS totalInvestment
+                        SELECT new com.growkaro.backend.repository.MonthlyInvestmentTotal(
+                               MONTH(us.requestDate), SUM(us.paidAmount))
                         FROM UserScheme us
                         WHERE us.isApproved = true
                               AND us.requestDate >= :startDate
-                        GROUP BY EXTRACT(MONTH FROM us.requestDate)
-                        ORDER BY month
+                              AND us.requestDate < :endDate
+                        GROUP BY MONTH(us.requestDate)
+                        ORDER BY MONTH(us.requestDate)
                         """)
-        List<Map<String, Object>> findMonthlyInvestmentData(@Param("startDate") LocalDate startDate);
+        List<MonthlyInvestmentTotal> findMonthlyInvestmentData(
+                        @Param("startDate") LocalDateTime startDate,
+                        @Param("endDate") LocalDateTime endDate);
 }
