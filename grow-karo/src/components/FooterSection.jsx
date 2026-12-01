@@ -152,7 +152,7 @@ export default function FooterSection() {
 
       {/* Bottom Row: Platform metadata, Copyright, and Dynamic System Status */}
       <div className="flex flex-col gap-4 pt-6 text-xs text-slate-400 md:flex-row md:items-center md:justify-between">
-        <p className="font-bold uppercase tracking-wider text-[10px] text-slate-400">
+        <p className="font-bold uppercase tracking-wider text-xs text-slate-400">
           Secure Investment Platform
         </p>
 

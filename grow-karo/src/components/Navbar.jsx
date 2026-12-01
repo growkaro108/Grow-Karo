@@ -64,7 +64,7 @@ export default function Navbar() {
             <p className="text-sm font-semibold uppercase tracking-[0.25em] text-slate-700">
               Groww Karo
             </p>
-            <p className="text-[11px] text-slate-500">
+            <p className="text-xs text-slate-500">
               Premium investment platform
             </p>
           </div>

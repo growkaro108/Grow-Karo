@@ -70,17 +70,19 @@ public class ApiService {
         return general.response("ok", "Backend is healthy", Map.of(
                 "services", Map.of("postgres", true, "redis", true),
                 "counts", Map.of(
-                        "users", userRepository.count(),
-                        "remitters", remitterRepository.count())));
+                        "users", 0,
+                        "remitters", 0)));
     }
 
+    @Cacheable (value = "homeGraph", key = "#root.methodName")
+    @Transactional(readOnly = true)
     public Map<String, Object> homeGraph() {
         try { // i want how much users invest in which mont like
               // jan:10000,feb:20000,mar:30000,apr:40000,may:50000,jun:60000,jul:70000,aug:80000,sep:90000,oct:100000,nov:110000,dec:120000
               // from userSchemes table
               // 1.get all user scheme and sort by createdAt
-            List<UserScheme> userSchemes = userSchemeRepository.findAll(Sort.by(Sort.Direction.DESC, "requestDate"));
-
+            List<UserScheme> userSchemes = userSchemeRepository.findMonthlyInvestmentData(PageRequest.of(0, 1000, Sort.by(Sort.Direction.DESC, "requestDate")));
+            //only get the last 12 months data
             Map<String, BigDecimal> graph = new LinkedHashMap<>();
             graph.put("jan", BigDecimal.ZERO);
             graph.put("feb", BigDecimal.ZERO);

@@ -153,4 +153,15 @@ public interface UserSchemeRepository extends JpaRepository<UserScheme, String> 
                         """)
         List<Map<String, Object>> findSchemeAumBreakdown();
 
+        //find last 12 months investment data from userSchemes table
+        @Query("""
+                        SELECT EXTRACT(MONTH FROM us.requestDate) AS month,
+                               COALESCE(SUM(us.paidAmount), 0) AS totalInvestment
+                        FROM UserScheme us
+                        WHERE us.isApproved = true
+                              AND us.requestDate >= :startDate
+                        GROUP BY EXTRACT(MONTH FROM us.requestDate)
+                        ORDER BY month
+                        """)
+        List<Map<String, Object>> findMonthlyInvestmentData(@Param("startDate") LocalDate startDate);
 }

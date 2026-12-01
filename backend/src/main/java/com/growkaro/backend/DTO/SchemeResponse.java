@@ -70,7 +70,7 @@ public record SchemeResponse(
                                 scheme.getSchemeId(),
                                 scheme.getSchemeName(),
                                 scheme.getSchemeCategory(),
-                                !isUserManagement ? null  : scheme.getSchemeDetails(),
+                                isUserManagement ? null  : scheme.getSchemeDetails(),
                                 scheme.getPayoutFrequency(),
                                 scheme.getTenure(),
                                 scheme.getStartDate(),
