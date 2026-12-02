@@ -341,7 +341,7 @@ export default function BondCard({
           {profitRows.map((entry, index) => (
             <div
               key={entry.id ?? index + 1}
-              className={`grid gap-2 ${isPension ? "grid-cols-3" : "grid-cols-2"}`}
+              className={`grid gap-2 ${(isPension||isQuarterly) ? "grid-cols-3" : "grid-cols-2"}`}
             >
               <input
                 aria-label={
@@ -370,7 +370,7 @@ export default function BondCard({
                 className={inputClass+" [&::-webkit-calendar-picker-indicator]:hidden"}
                 disabled={entry.id}
               />
-              {isPension && (
+              {(isPension||isQuarterly) && (
                 <label className="flex items-center justify-center gap-1.5 rounded-md border border-slate-700 px-2 text-xs text-slate-300">
                   <input
                     type="checkbox"

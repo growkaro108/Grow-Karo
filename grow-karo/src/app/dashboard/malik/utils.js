@@ -23,6 +23,13 @@ export function currency(n) {
   }
   return `${sign}₹${abs.toLocaleString("en-IN", { maximumFractionDigits: 0 })}`;
 }
+export function caluculateTotalInvestedAmount(user) {
+  return (user?.enrolledSchemes ?? []).reduce(
+    (sum, b) => sum + (b.paidAmount ?? 0),
+    0
+  );
+}
+
 export const COMPOUNDS_PER_YEAR = {
   "21 Days": 365 / 21,
   Monthly: 12,

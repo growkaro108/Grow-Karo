@@ -122,6 +122,7 @@ import com.growkaro.backend.repository.NomineeRepository;
 import com.growkaro.backend.repository.NotificationRepository;
 import com.growkaro.backend.repository.ProfitLedgerRepository;
 import com.growkaro.backend.repository.RemitterRepository;
+import com.growkaro.backend.repository.SchemeAuditRepository;
 import com.growkaro.backend.repository.SchemeRepository;
 import com.growkaro.backend.repository.SupportIssueRepository;
 import com.growkaro.backend.repository.TransactionRepository;
@@ -169,6 +170,7 @@ public class AdminAPIService {
     private final EmailService emailService;
     private final TransactionService transactionService;
     private final NomineeRepository nomineeRepository;
+    private final SchemeAuditRepository schemeAuditRepository;
     @PersistenceContext
     private EntityManager entityManager;
 
@@ -180,7 +182,8 @@ public class AdminAPIService {
             LocalFileStorageService localFileStorageService, ActivityLogRepository activityLogRepository,
             NotificationRepository notificationRepository, General general,
             CrucialNotificationService crucialNotificationService, EmailService emailService,
-            TransactionService transactionService, NomineeRepository nomineeRepository, EntityManager entityManager) {
+            TransactionService transactionService, NomineeRepository nomineeRepository,
+            SchemeAuditRepository schemeAuditRepository, EntityManager entityManager) {
         this.reedemLedgerRepository = reedemLedgerRepository;
         this.profitLedgerRepository = profitLedgerRepository;
         this.userRepository = userRepository;
@@ -200,6 +203,7 @@ public class AdminAPIService {
         this.transactionService = transactionService;
         this.nomineeRepository = nomineeRepository;
         this.entityManager = entityManager;
+        this.schemeAuditRepository = schemeAuditRepository;
     }
 
     // create a new scheme
@@ -231,7 +235,8 @@ public class AdminAPIService {
         try {
             boolean admin = "admin".equalsIgnoreCase(viewType);
             boolean userManagement = "userManagement".equalsIgnoreCase(viewType);
-            if(!"public".equalsIgnoreCase(viewType) && !"userManagement".equalsIgnoreCase(viewType) && !"admin".equalsIgnoreCase(viewType)){
+            if (!"public".equalsIgnoreCase(viewType) && !"userManagement".equalsIgnoreCase(viewType)
+                    && !"admin".equalsIgnoreCase(viewType)) {
                 log.error("Invalid viewType: {}", viewType);
                 return Collections.emptyList();
             }
@@ -241,7 +246,7 @@ public class AdminAPIService {
                     // NullPointerException)
 
                     .sorted(Comparator.comparing(Scheme::getUpdatedAt, Comparator.nullsLast(Comparator.reverseOrder())))
-                    .map(s -> SchemeResponse.fromEntity(s,viewType))
+                    .map(s -> SchemeResponse.fromEntity(s, viewType))
                     .toList();
         } catch (Exception e) {
             log.error("Error fetching all schemes: {}", e.getMessage(), e);
@@ -250,10 +255,11 @@ public class AdminAPIService {
     }
 
     // Update the scheme
+    @Transactional
     @Caching(evict = {
-            @CacheEvict(value = "allSchemes", allEntries = true),
-            @CacheEvict(value = "schemeAudit", allEntries = true),
-            @CacheEvict(value = "schemeUpdateHistory", key = "#id")
+            @CacheEvict(cacheNames = "allSchemes", allEntries = true),
+            @CacheEvict(cacheNames = "schemeAudit", allEntries = true),
+            @CacheEvict(cacheNames = "schemeUpdateHistory", key = "#id", condition = "#id != null && !#id.isBlank()")
     })
     public List<SchemeResponse> updateScheme(String id, ReceiveSchemeData receiveData) {
         if (id == null || id.isBlank() || receiveData == null) {
@@ -1954,51 +1960,19 @@ public class AdminAPIService {
         return general.response("success", "Issue resolved", toIssueView(supportIssueRepository.save(issue)));
     }
 
+    @Cacheable(cacheNames = "schemeAuditSummary", key = "'page:' + #offset + ':size:' + #limit", unless = "#result == null")
     public PagedResponse<SchemeAuditProjection> findDistinctSchemeIdAndNameFromAudit(int offset, int limit) {
-        // 1. Get the Envers AuditReader tool from the EntityManager
-        AuditReader auditReader = AuditReaderFactory.get(entityManager);
+        int safeOffset = Math.max(0, offset);
+        int safeLimit = Math.max(1, Math.min(limit, 100)); // guard against unbounded page sizes
 
-        // 2. Fetch raw audit rows for the Scheme entity.
-        // NOTE: no .count() or .group() here — we pull every revision as a
-        // plain row and do the aggregation ourselves in Java below.
-        // This avoids relying on Envers to generate a valid GROUP BY SQL clause,
-        // which isn't supported cleanly in this version of the API.
-        List<Object[]> results = auditReader.createQuery()
-                .forRevisionsOfEntity(Scheme.class, false, true)
-                .addProjection(AuditEntity.property("schemeId")) // row[0]
-                .addProjection(AuditEntity.property("schemeName")) // row[1]
-                .addProjection(AuditEntity.property("schemeCategory")) // row[2]
-                .addProjection(AuditEntity.property("riskLevel")) // row[3]
-                .addProjection(AuditEntity.property("status")) // row[4]
-                .addProjection(AuditEntity.revisionNumber()) // row[5] - one per revision, not aggregated
-                .getResultList();
+        List<SchemeAuditProjection> items = schemeAuditRepository
+                .findGroupedAuditRows(safeOffset, safeLimit)
+                .stream()
+                .map(SchemeAuditProjection::toDto)
+                .toList();
 
-        // 3. Group rows by the combination of (schemeId, schemeName, schemeCategory,
-        // riskLevel, status) and count how many revisions fall into each group.
-        // This is the Java equivalent of "GROUP BY these 5 columns, COUNT(rev)".
-        Map<List<Object>, Long> counts = results.stream()
-                .collect(Collectors.groupingBy(
-                        row -> List.of(row[0], row[1], row[2], row[3], row[4]), // grouping key
-                        Collectors.counting() // aggregate: count revisions per key
-                ));
-
-        // 4. Convert each (groupKey -> count) entry back into an Object[] shaped
-        // like the original Envers projection (5 fields + count), then map
-        // to the DTO using the existing toDto() converter.
-        return PagedResponse.from(counts.entrySet().stream()
-                .map(entry -> {
-                    List<Object> key = entry.getKey();
-                    Object[] row = new Object[] {
-                            key.get(0), // schemeId
-                            key.get(1), // schemeName
-                            key.get(2), // schemeCategory
-                            key.get(3), // riskLevel
-                            key.get(4), // status
-                            entry.getValue() // count of revisions in this group
-                    };
-                    return SchemeAuditProjection.toDto(row);
-                })
-                .toList(), offset, limit);
+        long totalElements = schemeAuditRepository.countGroupedAuditRows();
+        return PagedResponse.from(items, safeOffset, safeLimit, totalElements);
     }
 
     @Cacheable(value = "schemeUpdateHistory", key = "#schemeId + '-' + #offset + '-' + #limit")

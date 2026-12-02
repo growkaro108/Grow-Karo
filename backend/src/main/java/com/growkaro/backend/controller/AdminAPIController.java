@@ -577,7 +577,7 @@ public class AdminAPIController {
     @GetMapping("/schemes/history")
     public ResponseEntity<Map<String, Object>> schemeUpdateHistory() {
         int offset = 0;
-        int limit = 20;
+        int limit = 40;
         try {
             PagedResponse<SchemeAuditProjection> history = adminAPIService.findDistinctSchemeIdAndNameFromAudit(offset,
                     limit);

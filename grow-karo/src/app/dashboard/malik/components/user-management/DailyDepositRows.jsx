@@ -12,7 +12,7 @@ export default function DailyDepositRows({
       <summary className="cursor-pointer text-sm font-medium text-teal-300">
         Show Deposits Ledger
       </summary>
-      <div className="h-64 space-y-2 overflow-x-auto scrollbar-thin scrollbar-thumb-teal-500 scrollbar-track-transparent pr-2">
+      <div className="h-64 space-y-2 overflow-x-auto pr-2">
         <div>
           {/* <p className="text-xs font-semibold text-teal-300">Daily deposits</p> */}
           <p className="mt-1 text-[11px] text-slate-500">

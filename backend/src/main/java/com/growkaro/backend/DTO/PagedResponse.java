@@ -31,6 +31,7 @@ public class PagedResponse<T> {
                 .hasPrevious(page.hasPrevious())
                 .build();
     }
+    
 
     // from list of entity to page response
     public static <T> PagedResponse<T> from(List<T> content, int offset, int limit) {
@@ -38,6 +39,18 @@ public class PagedResponse<T> {
                 .content(content)
                 .totalElements(content.size())
                 .totalPages((int) Math.ceil((double) content.size() / limit))
+                .offset(offset)
+                .limit(limit)
+                .hasNext(false)
+                .hasPrevious(false)
+                .build();
+    }
+
+    public static <T> PagedResponse<T> from(List<T> content, int offset, int limit,long totalElements) {
+        return PagedResponse.<T>builder()
+                .content(content)
+                .totalElements(totalElements)
+                .totalPages((int) Math.ceil((double) totalElements / limit))
                 .offset(offset)
                 .limit(limit)
                 .hasNext(false)

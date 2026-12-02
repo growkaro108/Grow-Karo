@@ -1,9 +1,9 @@
 import React from "react";
 import { ChevronRight } from "lucide-react";
 import StatusPill from "./StatusPill";
-import { initials } from "./format";
+import { currency, initials } from "./format";
 import TablePagination from "@/components/TablePagination";
-import { currency } from "../../utils";
+import { caluculateTotalInvestedAmount} from "../../utils";
 
 export default function UserTable({
   users,
@@ -25,7 +25,7 @@ export default function UserTable({
             <th className="px-5 py-3 font-medium">Bonds</th>
             <th className="px-5 py-3 font-medium">Status</th>
             <th className="px-5 py-3 font-medium">Joined</th>
-            <th className="px-5 py-3 font-medium">Total Redeem</th>
+            <th className="px-5 py-3 font-medium">Total invested</th>
             <th className="px-5 py-3" />
           </tr>
         </thead>
@@ -51,7 +51,7 @@ export default function UserTable({
               </td>
               <td className="px-5 py-3.5 text-sm text-slate-300">
                 {u.enrolledSchemes.length > 0
-                  ? u.enrolledSchemes[0].schemeName
+                  ? u.enrolledSchemes[u.enrolledSchemes.length - 1].schemeName
                   : "N/A"}
               </td>
               <td className="px-5 py-3.5 text-sm tabular-nums text-slate-300">
@@ -65,7 +65,7 @@ export default function UserTable({
                 {/* {dateFmt(u.maturityDate)} */}
               </td>
               <td className="px-5 py-3.5 text-sm text-slate-500">
-                {u.totalRedeem ? currency(u.totalRedeem) : "0"}
+                {u.enrolledSchemes.length > 0 ? currency(caluculateTotalInvestedAmount(u)) : "0"}
                 {/* {dateFmt(u.maturityDate)} */}
               </td>
               <td className="px-5 py-3.5 text-right">

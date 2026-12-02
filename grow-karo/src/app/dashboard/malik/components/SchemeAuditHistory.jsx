@@ -217,6 +217,7 @@ const STATUS_PILL = {
 
 function categoryStyle(category, mode) {
   let hash = 0;
+  if (!category || typeof category !== "string") category = "";
   for (let i = 0; i < category.length; i++)
     hash = (hash * 31 + category.charCodeAt(i)) >>> 0;
   const palette = CATEGORY_PALETTE[mode];
@@ -310,7 +311,9 @@ export default function SchemeAuditHistory({
   showThemeToggle = true,
 }) {
   const [allSchemes, setAllSchemes] = useState([]);
+  const [isLoadingSchemes, setIsLoadingSchemes] = useState(true);
   const [detailScheme, setDetailScheme] = useState(null);
+  const [isLoadingDetail, setIsLoadingDetail] = useState(false);
   const isControlled = theme === "light" || theme === "dark";
   const [internalTheme, setInternalTheme] = useState(defaultTheme);
   const activeTheme = isControlled ? theme : internalTheme;
@@ -328,6 +331,8 @@ export default function SchemeAuditHistory({
       } catch (error) {
         console.error("Failed to load audit history:", error?.message || error);
         setAllSchemes([]);
+      } finally {
+        setIsLoadingSchemes(false);
       }
     }
 
@@ -335,34 +340,49 @@ export default function SchemeAuditHistory({
   }, []);
 
   useEffect(() => {
+    let active = true;
+
     async function fetchSelectedSchemeHistory() {
       if (!selectedSchemeId) {
         setDetailScheme(null);
+        setIsLoadingDetail(false);
         return;
       }
 
+      setIsLoadingDetail(true);
       try {
         const res = await getSelectedHistory(selectedSchemeId);
         const revisions = Array.isArray(res?.content)
           ? res.content.map(normalizeFetchedRevision)
           : [];
-        setDetailScheme({
-          schemeId: selectedSchemeId,
-          schemeName: revisions[0]?.data?.schemeName ?? "",
-          revisions: [...revisions].sort(
-            (a, b) => Number(a.revisionId) - Number(b.revisionId),
-          ),
-        });
+        if (active) {
+          setDetailScheme({
+            schemeId: selectedSchemeId,
+            schemeName: revisions[0]?.data?.schemeName ?? "",
+            revisions: [...revisions].sort(
+              (a, b) => Number(a.revisionId) - Number(b.revisionId),
+            ),
+          });
+        }
       } catch (error) {
         console.error(
           "Failed to load selected scheme history:",
           error?.message || error,
         );
-        setDetailScheme({ schemeId: selectedSchemeId, revisions: [] });
+        if (active) {
+          setDetailScheme({ schemeId: selectedSchemeId, revisions: [] });
+        }
+      } finally {
+        if (active) {
+          setIsLoadingDetail(false);
+        }
       }
     }
 
     fetchSelectedSchemeHistory();
+    return () => {
+      active = false;
+    };
   }, [selectedSchemeId]);
 
   const toggleTheme = () => {
@@ -421,10 +441,13 @@ export default function SchemeAuditHistory({
   }, [query, allSchemes]);
 
   const selected = selectedSchemeId
-    ? (detailScheme ??
-      schemeCards.find((s) => s.schemeId === selectedSchemeId) ??
-      null)
+    ? (detailScheme?.schemeId === selectedSchemeId
+        ? detailScheme
+        : (schemeCards.find((s) => s.schemeId === selectedSchemeId) ?? null))
     : null;
+  const selectedSchemeIsLoading =
+    selectedSchemeId !== null &&
+    (isLoadingDetail || detailScheme?.schemeId !== selectedSchemeId);
 
   return (
     <div
@@ -472,14 +495,52 @@ export default function SchemeAuditHistory({
               />
             </div>
 
-            <div className="grid sm:grid-cols-2 gap-3">
-              {filtered.map((s) => {
+            <div
+              className="grid sm:grid-cols-2 gap-3"
+              aria-busy={isLoadingSchemes}
+              aria-label={isLoadingSchemes ? "Loading schemes" : undefined}
+            >
+              {isLoadingSchemes
+                ? Array.from({ length: 4 }, (_, index) => (
+                    <div
+                      key={`scheme-skeleton-${index}`}
+                      className={`animate-pulse rounded-xl border shadow-sm overflow-hidden ${T.cardBg}`}
+                    >
+                      <div
+                        className={`h-1.5 ${mode === "dark" ? "bg-slate-700" : "bg-slate-200"}`}
+                      />
+                      <div className="p-4 space-y-4">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex-1 space-y-2">
+                            <div
+                              className={`h-3 w-24 rounded ${mode === "dark" ? "bg-slate-700" : "bg-slate-200"}`}
+                            />
+                            <div
+                              className={`h-4 w-3/4 rounded ${mode === "dark" ? "bg-slate-700" : "bg-slate-200"}`}
+                            />
+                          </div>
+                          <div
+                            className={`h-5 w-16 rounded-full ${mode === "dark" ? "bg-slate-700" : "bg-slate-200"}`}
+                          />
+                        </div>
+                        <div className="flex gap-2">
+                          <div
+                            className={`h-5 w-24 rounded-full ${mode === "dark" ? "bg-slate-700" : "bg-slate-200"}`}
+                          />
+                          <div
+                            className={`h-5 w-20 rounded-full ${mode === "dark" ? "bg-slate-700" : "bg-slate-200"}`}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  ))
+                : filtered.map((s, index) => {
                 const cat = categoryStyle(s.schemeCategory, mode);
                 const risk = RISK_SCALE[mode][s.riskLevel + 1];
                 const statusPill = STATUS_PILL[mode];
                 return (
                   <button
-                    key={s.schemeId}
+                    key={s.schemeId+index}
                     onClick={() => setSelectedSchemeId(s.schemeId)}
                     className={`text-left rounded-xl border shadow-sm transition-all overflow-hidden group hover:-translate-y-0.5 ${T.cardBg} ${T.cardHover}`}
                   >
@@ -528,7 +589,7 @@ export default function SchemeAuditHistory({
                   </button>
                 );
               })}
-              {filtered.length === 0 && (
+              {!isLoadingSchemes && filtered.length === 0 && (
                 <p
                   className={`text-sm col-span-full text-center py-10 ${T.muted}`}
                 >
@@ -542,6 +603,7 @@ export default function SchemeAuditHistory({
         ) : (
           <SchemeDetail
             scheme={selected}
+            loading={selectedSchemeIsLoading}
             onBack={() => setSelectedSchemeId(null)}
             mode={mode}
             T={T}
@@ -552,7 +614,61 @@ export default function SchemeAuditHistory({
   );
 }
 
-function SchemeDetail({ scheme, onBack, mode, T }) {
+function SchemeDetailSkeleton({ onBack, mode, T }) {
+  const skeletonBlock =
+    mode === "dark" ? "bg-slate-700" : "bg-slate-200";
+
+  return (
+    <div aria-busy="true" aria-label="Loading scheme details">
+      <button
+        onClick={onBack}
+        className="inline-flex items-center gap-1.5 text-sm text-indigo-500 hover:text-indigo-600 font-medium mb-4"
+      >
+        <ArrowLeft size={15} /> All schemes
+      </button>
+      <div className="animate-pulse">
+        <div className="flex items-center gap-3 mb-6">
+          <div className={`h-6 w-28 rounded-full ${skeletonBlock}`} />
+          <div className={`h-6 w-48 rounded ${skeletonBlock}`} />
+          <div className={`h-4 w-24 rounded ${skeletonBlock}`} />
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-[220px_1fr] gap-8">
+          <div className="space-y-4">
+            {Array.from({ length: 3 }, (_, index) => (
+              <div
+                key={`revision-skeleton-${index}`}
+                className={`rounded-lg border p-3 ${T.panel}`}
+              >
+                <div className={`h-5 w-20 rounded-full ${skeletonBlock}`} />
+                <div className={`h-4 w-24 rounded mt-3 ${skeletonBlock}`} />
+                <div className={`h-3 w-32 rounded mt-2 ${skeletonBlock}`} />
+              </div>
+            ))}
+          </div>
+          <div className={`rounded-xl border overflow-hidden ${T.panel}`}>
+            <div className={`px-5 py-4 border-b ${T.panelHeader}`}>
+              <div className={`h-4 w-32 rounded ${skeletonBlock}`} />
+              <div className={`h-3 w-52 rounded mt-2 ${skeletonBlock}`} />
+            </div>
+            <div className={`divide-y ${T.hairline}`}>
+              {FIELD_META.map(({ key }) => (
+                <div
+                  key={`field-skeleton-${key}`}
+                  className="px-5 py-4 grid grid-cols-[160px_1fr] gap-4"
+                >
+                  <div className={`h-4 w-28 rounded ${skeletonBlock}`} />
+                  <div className={`h-4 w-2/3 rounded ${skeletonBlock}`} />
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function SchemeDetail({ scheme, loading, onBack, mode, T }) {
   const revisions = Array.isArray(scheme?.revisions) ? scheme.revisions : [];
   const [selectedIdx, setSelectedIdx] = useState(0);
 
@@ -575,13 +691,17 @@ function SchemeDetail({ scheme, onBack, mode, T }) {
   const cat = categoryStyle(current?.data?.schemeCategory ?? "", mode);
   const revBadges = REV_BADGE[mode];
 
+  if (loading) {
+    return <SchemeDetailSkeleton onBack={onBack} mode={mode} T={T} />;
+  }
+
   if (!scheme || !Array.isArray(revisions) || revisions.length === 0) {
     return (
       <div className={`rounded-xl border ${T.panel} p-6 text-sm ${T.muted}`}>
         <div className={`mb-3 font-medium text-base ${T.text}`}>
           No audit data available
         </div>
-        Loading revision history for this scheme...
+        No revisions are available for this scheme.
       </div>
     );
   }

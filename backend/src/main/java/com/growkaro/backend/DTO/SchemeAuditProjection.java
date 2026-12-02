@@ -8,7 +8,7 @@ public record SchemeAuditProjection(String schemeId, String schemeName,
                 (String) row[0],
                 (String) row[1],
                 (String) row[2],
-                (Byte) row[3],
+                row[3] == null ? null : ((Number) row[3]).byteValue(),
                 (Boolean) row[4],
                 ((Number) row[5]).longValue());
     }
