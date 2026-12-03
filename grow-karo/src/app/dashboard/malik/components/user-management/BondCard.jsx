@@ -96,6 +96,8 @@ export default function BondCard({
       : "MONTHLY";
   const isDailySIP = bond.planType === "DAILY_DEPOSIT";
   const isQuarterly = bond.planType == "FD" && bond.payoutCycle == "Quarterly";
+  const isMonthly = bond.planType == "FD" && bond.payoutCycle == "Monthly";
+
   // console.log("sipFrequency", sipFrequency, "isDailySIP", isDailySIP);
   // Build and clean up the preview URL whenever the selected file changes
   useEffect(() => {
@@ -172,7 +174,7 @@ export default function BondCard({
           </div>
         </div>
         <p className="shrink-0 font-[Space_Grotesk] text-sm font-semibold tabular-nums text-[#D8B77B] align-center justify-center text-right">
-         {currency(bond.paidAmount)}
+          {currency(bond.paidAmount)}
           <br />
           <span className="text-[10px] text-white/50">
             {isApproved ? "Enroll on: " : "Req on. "}
@@ -180,9 +182,7 @@ export default function BondCard({
           </span>
         </p>
       </div>
-      <div
-        className={`grid grid-cols-1 ${isPension ? "sm:grid-cols-4" : isTenureCompleteScheme ? "sm:grid-cols-2" : "sm:grid-cols-4"} gap-3 px-4 py-3.5`}
-      >
+      <div className="grid grid-cols-1 sm:grid-cols-[repeat(auto-fit,minmax(90px,1fr))] gap-3 px-4 py-3.5">
         {!isTenureCompleteScheme && (
           <>
             <Stat
@@ -211,7 +211,7 @@ export default function BondCard({
           label="Paid on"
           value={bond.paidDate ? dateFmt(bond.paidDate) : "—"}
         />
-        {!isPension && !isTenureCompleteScheme && (
+        {!isPension && !isTenureCompleteScheme && !(isMonthly || isQuarterly) && (
           <Stat
             label="Redeem date"
             value={bond.redeemDate ? dateFmt(bond.redeemDate) : "—"}
@@ -341,7 +341,7 @@ export default function BondCard({
           {profitRows.map((entry, index) => (
             <div
               key={entry.id ?? index + 1}
-              className={`grid gap-2 ${(isPension||isQuarterly) ? "grid-cols-3" : "grid-cols-2"}`}
+              className={`grid gap-2 ${isPension || isQuarterly || isMonthly ? "grid-cols-3" : "grid-cols-2"}`}
             >
               <input
                 aria-label={
@@ -367,10 +367,12 @@ export default function BondCard({
                 onChange={(e) =>
                   onProfitFieldChange(index, "profitDate", e.target.value)
                 }
-                className={inputClass+" [&::-webkit-calendar-picker-indicator]:hidden"}
+                className={
+                  inputClass + " [&::-webkit-calendar-picker-indicator]:hidden"
+                }
                 disabled={entry.id}
               />
-              {(isPension||isQuarterly) && (
+              {(isPension || isQuarterly || isMonthly) && (
                 <label className="flex items-center justify-center gap-1.5 rounded-md border border-slate-700 px-2 text-xs text-slate-300">
                   <input
                     type="checkbox"
@@ -455,7 +457,13 @@ export default function BondCard({
             value={
               bondFormState.bondNumber ??
               bond.bondNumber ??
-              (isDailySIP ? "GKDDP00" : isQuarterly ? "GKM0" : "GKFD")
+              (isDailySIP
+                ? "GKDDP00"
+                : isQuarterly
+                  ? "GKM0"
+                  : isMonthly
+                    ? "GKFPP0"
+                    : "GKFD")
             }
             onChange={(e) => onBondFormChange("bondNumber", e.target.value)}
             className={inputClass}

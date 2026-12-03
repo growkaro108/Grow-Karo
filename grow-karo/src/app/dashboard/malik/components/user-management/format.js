@@ -15,6 +15,7 @@ export function formatEvery4Digits(value) {
     .replace(/\D/g, "") // keep digits only
     .replace(/(\d{4})(?=\d)/g, "$1 ");
 }
+export const isMonthly = (bond) => bond.planType == "FD" && bond.payoutCycle == "Monthly";
 
 export const toDateKey = (value) => {
   if (value == null || value === "") return null;

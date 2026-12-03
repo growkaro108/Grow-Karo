@@ -1,6 +1,6 @@
 import React, { forwardRef } from "react";
 import { Phone, Globe, Mail } from "lucide-react";
-import { daysToMonths } from "./user-management/format";
+import { daysToMonths, isMonthly, keepLettersAndSpaces } from "./user-management/format";
 
 /**
  * BondCertificate — renders an Investment Bond form as SVG (A4 portrait, matches the printed bond).
@@ -96,11 +96,11 @@ const BondCertificate = forwardRef(function BondCertificate(
               "Maturity value is payable at the end of the scheme term*",
               "Each deposit must meet the scheme minimum; total deposits are limited to ₹2,000 per day*",
             ]
-        : [
-        "This Bond is valid only till maturity date*",
-        `Profit will be generated within 7 to 10 working days after completion of tenure in ( ${payMode} )*`,
-        "Payment is not made on Saturday, Sunday and Bank Holidays as the office remains closed*",
-      ];
+          : [
+              "This Bond is valid only till maturity date*",
+              `Profit will be generated within 7 to 10 working days after completion of tenure in ( ${payMode} )*`,
+              "Payment is not made on Saturday, Sunday and Bank Holidays as the office remains closed*",
+            ];
 
   // dd/mm/yyyy, like the printed bond
   const safeDate = (val) => {
@@ -126,7 +126,9 @@ const BondCertificate = forwardRef(function BondCertificate(
   };
 
   const wrapText = (text, maxChars) => {
-    const words = String(text || "").split(/\s+/).filter(Boolean);
+    const words = String(text || "")
+      .split(/\s+/)
+      .filter(Boolean);
     const lines = [];
     let current = "";
     words.forEach((w) => {
@@ -153,17 +155,32 @@ const BondCertificate = forwardRef(function BondCertificate(
 
   let y = 152;
   const personalTop = y;
-  const rFullName = y; const hFullName = 19; y += hFullName;
-  const rFatherName = y; const hFather = 21; y += hFather;
-  const rDobEmail = y; const hDob = 21; y += hDob;
-  const rAddress = y; const hAddress = 34.5; y += hAddress;
-  const rMarital = y; const hMarital = 19.7; y += hMarital;
+  const rFullName = y;
+  const hFullName = 19;
+  y += hFullName;
+  const rFatherName = y;
+  const hFather = 21;
+  y += hFather;
+  const rDobEmail = y;
+  const hDob = 21;
+  y += hDob;
+  const rAddress = y;
+  const hAddress = 34.5;
+  y += hAddress;
+  const rMarital = y;
+  const hMarital = 19.7;
+  y += hMarital;
   const hRow = 19.6;
-  const rAadhaar = y; y += hRow;
-  const rNomineeName = y; y += hRow;
-  const rRelation = y; y += hRow;
-  const rNomineeMobile = y; y += hRow;
-  const rNomineeAadhaar = y; y += hRow;
+  const rAadhaar = y;
+  y += hRow;
+  const rNomineeName = y;
+  y += hRow;
+  const rRelation = y;
+  y += hRow;
+  const rNomineeMobile = y;
+  y += hRow;
+  const rNomineeAadhaar = y;
+  y += hRow;
   const personalBottom = y;
 
   const customerLabelY = personalBottom + 18.3;
@@ -213,9 +230,15 @@ const BondCertificate = forwardRef(function BondCertificate(
     const ty = rowY + baseOff(compRowH);
     return (
       <g>
-        <text x={LX + PAD} y={ty} fontSize={FS}>{label}</text>
-        <text x={145} y={ty} fontSize={FS}>-</text>
-        <text x={157} y={ty} fontSize={FS}>{value}</text>
+        <text x={LX + PAD} y={ty} fontSize={FS}>
+          {label}
+        </text>
+        <text x={145} y={ty} fontSize={FS}>
+          -
+        </text>
+        <text x={157} y={ty} fontSize={FS}>
+          {value}
+        </text>
       </g>
     );
   };
@@ -243,7 +266,9 @@ const BondCertificate = forwardRef(function BondCertificate(
             ? `${bond.profitPercentage}% monthly interest`
             : `${bond.profitPercentage}% monthly / ₹${formatAmount(bond.contractInterestAmount)} total`
           : bond.investmentMode ||
-            (bond.profitPercentage != null ? `${bond.profitPercentage}% Flat` : ""),
+            (bond.profitPercentage != null
+              ? `${bond.profitPercentage}% Flat`
+              : ""),
         safeDate(bond.maturityDate),
       ];
   const investHeaders = isDailyDeposit
@@ -313,7 +338,13 @@ const BondCertificate = forwardRef(function BondCertificate(
               {brandBottom}
             </text>
           )}
-          <text x={98} y={128} textAnchor="middle" fontSize={6.2} fill="#16A34A">
+          <text
+            x={98}
+            y={128}
+            textAnchor="middle"
+            fontSize={6.2}
+            fill="#16A34A"
+          >
             {companyTagline}
           </text>
         </>
@@ -334,13 +365,22 @@ const BondCertificate = forwardRef(function BondCertificate(
           x={254}
           y={94}
           textAnchor="middle"
-          fontSize={19}
-          fontWeight={700}
-          letterSpacing={0.5}
+          fontSize={!isMonthly(bond) ? 19 : 15}
+          fontWeight={!isMonthly(bond) ? 700 : 600}
+          letterSpacing={0.3}
           fill="#333333"
-          style={{ fontFamily: FONT_SERIF }}
+          style={{
+            fontFamily: FONT_SERIF,
+            textTransform: isMonthly(bond) ? "lowercase" : "none", // optional visual hint
+          }}
         >
-          {String(isPension ? "GKPENSION" : scheme || bond.schemeName || "GKFD").toUpperCase()}
+          {String(
+            isPension
+              ? "GKPENSION"
+              : keepLettersAndSpaces(scheme) ||
+                  keepLettersAndSpaces(bond.schemeName) ||
+                  "GKFD",
+          ).toUpperCase()}
         </text>
       ) : null}
 
@@ -380,8 +420,24 @@ const BondCertificate = forwardRef(function BondCertificate(
       {/* date / mobile boxes */}
       {isDailyDeposit ? (
         <>
-          <rect x={166} y={100} width={170} height={18} fill="none" stroke={TAN} strokeWidth={0.7} />
-          <rect x={166} y={120} width={170} height={18} fill="none" stroke={TAN} strokeWidth={0.7} />
+          <rect
+            x={166}
+            y={100}
+            width={170}
+            height={18}
+            fill="none"
+            stroke={TAN}
+            strokeWidth={0.7}
+          />
+          <rect
+            x={166}
+            y={120}
+            width={170}
+            height={18}
+            fill="none"
+            stroke={TAN}
+            strokeWidth={0.7}
+          />
           <text x={171} y={113} fontSize={8.5}>
             Investment Date - {safeDate(bond.paidDate || bond.enrollmentDate)}
           </text>
@@ -394,10 +450,32 @@ const BondCertificate = forwardRef(function BondCertificate(
         </>
       ) : (
         <>
-          <rect x={224} y={116} width={94} height={20} fill="none" stroke={TAN} strokeWidth={0.7} />
-          <rect x={318} y={116} width={116} height={20} fill="none" stroke={TAN} strokeWidth={0.7} />
+          <rect
+            x={224}
+            y={116}
+            width={94}
+            height={20}
+            fill="none"
+            stroke={TAN}
+            strokeWidth={0.7}
+          />
+          <rect
+            x={318}
+            y={116}
+            width={116}
+            height={20}
+            fill="none"
+            stroke={TAN}
+            strokeWidth={0.7}
+          />
           <text x={229.5} y={129.5} fontSize={9.4}>
-            Date - {safeDate(bond.enrollmentDate || bond.date || bond.paidDate || bond.requestDate)}
+            Date -{" "}
+            {safeDate(
+              bond.enrollmentDate ||
+                bond.date ||
+                bond.paidDate ||
+                bond.requestDate,
+            )}
           </text>
           <text x={323} y={129.5} fontSize={9.4}>
             Mob No. - {user.phone || bond.mobileNo || ""}
@@ -430,9 +508,24 @@ const BondCertificate = forwardRef(function BondCertificate(
         rNomineeMobile,
         rNomineeAadhaar,
       ].map((ly) => (
-        <line key={ly} x1={LX} y1={ly} x2={RX} y2={ly} stroke={TAN} strokeWidth={0.6} />
+        <line
+          key={ly}
+          x1={LX}
+          y1={ly}
+          x2={RX}
+          y2={ly}
+          stroke={TAN}
+          strokeWidth={0.6}
+        />
       ))}
-      <line x1={225} y1={rDobEmail} x2={225} y2={rDobEmail + hDob} stroke={TAN} strokeWidth={0.6} />
+      <line
+        x1={225}
+        y1={rDobEmail}
+        x2={225}
+        y2={rDobEmail + hDob}
+        stroke={TAN}
+        strokeWidth={0.6}
+      />
 
       {rowText(rFullName, hFullName, "Full Name", name)}
       {rowText(
@@ -461,9 +554,13 @@ const BondCertificate = forwardRef(function BondCertificate(
         Marital Status
       </text>
       <CheckBox x={136} y={rMarital + 5.6} checked={isSingle} />
-      <text x={149} y={rMarital + baseOff(hMarital)} fontSize={FS}>Single</text>
+      <text x={149} y={rMarital + baseOff(hMarital)} fontSize={FS}>
+        Single
+      </text>
       <CheckBox x={184} y={rMarital + 5.6} checked={isMarried} />
-      <text x={197} y={rMarital + baseOff(hMarital)} fontSize={FS}>Married</text>
+      <text x={197} y={rMarital + baseOff(hMarital)} fontSize={FS}>
+        Married
+      </text>
       {isDailyDeposit && (
         <>
           <line
@@ -480,15 +577,51 @@ const BondCertificate = forwardRef(function BondCertificate(
         </>
       )}
 
-      {rowText(rAadhaar, hRow, "Aadhaar No.", user.aadhaarNo || user.aadharNo || bond.aadhaarNo || bond.aadharNo=="111111111111" && "N/A" || "")}
-      {rowText(rNomineeName, hRow, "Nominee Name", bond.nominee?.name || bond.nomineeName || user.nomineeName || "")}
-      {rowText(rRelation, hRow, "Relation", bond.nominee?.relation || bond.nomineeRelation || user.nomineeRelation || "")}
-      {rowText(rNomineeMobile, hRow, "Nominee Mob. No.", bond.nominee?.mobileNo || bond.nominee?.mobile || bond.nomineeMobile || user.nomineeMobile || "")}
+      {rowText(
+        rAadhaar,
+        hRow,
+        "Aadhaar No.",
+        user.aadhaarNo ||
+          user.aadharNo ||
+          bond.aadhaarNo ||
+          (bond.aadharNo == "111111111111" && "N/A") ||
+          "",
+      )}
+      {rowText(
+        rNomineeName,
+        hRow,
+        "Nominee Name",
+        bond.nominee?.name || bond.nomineeName || user.nomineeName || "",
+      )}
+      {rowText(
+        rRelation,
+        hRow,
+        "Relation",
+        bond.nominee?.relation ||
+          bond.nomineeRelation ||
+          user.nomineeRelation ||
+          "",
+      )}
+      {rowText(
+        rNomineeMobile,
+        hRow,
+        "Nominee Mob. No.",
+        bond.nominee?.mobileNo ||
+          bond.nominee?.mobile ||
+          bond.nomineeMobile ||
+          user.nomineeMobile ||
+          "",
+      )}
       {rowText(
         rNomineeAadhaar,
         hRow,
         "Nominee Aadhaar No.",
-        bond.nominee?.aadharNo || bond.nominee?.aadhaarNo || bond.nomineeAadhaar || user.nomineeAadhaar || bond.nomineeAadhaar=="111111111111" && "N/A" || "",
+        bond.nominee?.aadharNo ||
+          bond.nominee?.aadhaarNo ||
+          bond.nomineeAadhaar ||
+          user.nomineeAadhaar ||
+          (bond.nomineeAadhaar == "111111111111" && "N/A") ||
+          "",
       )}
 
       {/* ---------- Customer A/C Details ---------- */}
@@ -502,8 +635,22 @@ const BondCertificate = forwardRef(function BondCertificate(
         stroke={INK}
         strokeWidth={0.8}
       />
-      <line x1={LX} y1={rIfsc} x2={RX} y2={rIfsc} stroke={TAN} strokeWidth={0.6} />
-      <line x1={LX} y1={rAccHolder} x2={RX} y2={rAccHolder} stroke={TAN} strokeWidth={0.6} />
+      <line
+        x1={LX}
+        y1={rIfsc}
+        x2={RX}
+        y2={rIfsc}
+        stroke={TAN}
+        strokeWidth={0.6}
+      />
+      <line
+        x1={LX}
+        y1={rAccHolder}
+        x2={RX}
+        y2={rAccHolder}
+        stroke={TAN}
+        strokeWidth={0.6}
+      />
       {isDailyDeposit ? (
         <>
           {rowText(
@@ -521,7 +668,8 @@ const BondCertificate = forwardRef(function BondCertificate(
             strokeWidth={0.6}
           />
           <text x={LX + PAD} y={rIfsc + baseOff(custRowH)} fontSize={FS}>
-            Account No. - {user.accountNo || user.accountNumber || bond.accountNo || ""}
+            Account No. -{" "}
+            {user.accountNo || user.accountNumber || bond.accountNo || ""}
           </text>
           <text x={268} y={rIfsc + baseOff(custRowH)} fontSize={FS}>
             IFSC - {user.ifsc || user.ifscCode || bond.ifsc || ""}
@@ -535,14 +683,24 @@ const BondCertificate = forwardRef(function BondCertificate(
         </>
       ) : (
         <>
-          {rowText(rAccNo, custRowH, "Account No.", user.accountNo || user.accountNumber || bond.accountNo || "")}
+          {rowText(
+            rAccNo,
+            custRowH,
+            "Account No.",
+            user.accountNo || user.accountNumber || bond.accountNo || "",
+          )}
           {rowText(
             rIfsc,
             custRowH,
             "IFSC",
             `${user.ifsc || bond.ifsc || ""}${user.bankName || bond.bankName ? ` ( ${user.bankName || bond.bankName} )` : ""}`,
           )}
-          {rowText(rAccHolder, custRowH, "A/C Holder Name", user.accountHolderName || bond.accountHolderName || name || "")}
+          {rowText(
+            rAccHolder,
+            custRowH,
+            "A/C Holder Name",
+            user.accountHolderName || bond.accountHolderName || name || "",
+          )}
         </>
       )}
 
@@ -624,9 +782,17 @@ const BondCertificate = forwardRef(function BondCertificate(
         stroke={INK}
         strokeWidth={0.8}
       />
-      {compRow(rCompAccNo, "Account No.", bond.companyAccountNo || "01930210005200")}
+      {compRow(
+        rCompAccNo,
+        "Account No.",
+        bond.companyAccountNo || "01930210005200",
+      )}
       {compRow(rCompIfsc, "IFSC", bond.companyIfsc || "UCBA0000193")}
-      {compRow(rCompAccHolder, "A/C Holder Name", bond.companyAccountHolderName || "Groww Karo")}
+      {compRow(
+        rCompAccHolder,
+        "A/C Holder Name",
+        bond.companyAccountHolderName || "Groww Karo",
+      )}
 
       {stampUrl && (
         <image
@@ -640,17 +806,38 @@ const BondCertificate = forwardRef(function BondCertificate(
       )}
 
       {/* ---------- Footer ---------- */}
-      <Phone x={52} y={footerY - 9.5} width={10.5} height={10.5} color={TAN} strokeWidth={2} />
+      <Phone
+        x={52}
+        y={footerY - 9.5}
+        width={10.5}
+        height={10.5}
+        color={TAN}
+        strokeWidth={2}
+      />
       <text x={66} y={footerY} fontSize={8.3}>
         {bond.companyPhone || "+919430050782"}
       </text>
 
-      <Globe x={192} y={footerY - 9.5} width={10.5} height={10.5} color="#16A34A" strokeWidth={2} />
+      <Globe
+        x={192}
+        y={footerY - 9.5}
+        width={10.5}
+        height={10.5}
+        color="#16A34A"
+        strokeWidth={2}
+      />
       <text x={206} y={footerY} fontSize={8.3}>
         {bond.companyWebsite || "www.growwkaro.com"}
       </text>
 
-      <Mail x={335} y={footerY - 9.5} width={10.5} height={10.5} color="#16A34A" strokeWidth={2} />
+      <Mail
+        x={335}
+        y={footerY - 9.5}
+        width={10.5}
+        height={10.5}
+        color="#16A34A"
+        strokeWidth={2}
+      />
       <text x={349} y={footerY} fontSize={8.3}>
         {bond.companyEmail || "karogroww@gmail.com"}
       </text>

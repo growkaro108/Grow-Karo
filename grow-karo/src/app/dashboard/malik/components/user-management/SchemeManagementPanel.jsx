@@ -94,7 +94,7 @@ function LedgerRows({ type, rows, onChange, onAdd, interestOnly = false }) {
       {rows.map((entry, index) => (
         <div
           key={entry.id ?? index}
-          className="grid grid-cols-2 gap-2 rounded-md border border-slate-800 p-2"
+          className="grid grid-cols-3 gap-1 rounded-md border border-slate-800 p-2"
         >
           <input
             aria-label={`${label} amount`}
@@ -111,9 +111,20 @@ function LedgerRows({ type, rows, onChange, onAdd, interestOnly = false }) {
             type="date"
             value={entry[date]}
             onChange={(event) => onChange(index, date, event.target.value)}
-            className={inputClass}
+            className={inputClass+" [&::-webkit-calendar-picker-indicator]:hidden"}
           />
+          <label className="flex items-center justify-center gap-1.5 rounded-md border border-slate-700 px-2 text-xs text-slate-300">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(entry.paid)}
+                    onChange={(event) =>
+                      onChange(index, "paid", event.target.checked)
+                    }
+                  />
+                  {entry.paid ? "Paid" : "Unpaid"}
+                </label>
         </div>
+        
       ))}
       <button
         type="button"
