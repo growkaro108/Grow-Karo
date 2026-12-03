@@ -474,6 +474,11 @@ public class AdminAPIService {
         if (request.maturityDate() != null && request.maturityDate().isBefore(request.paidDate())) {
             return general.response("error", "Maturity date cannot be before paid date", null);
         }
+        boolean isMonthlyFd = isMonthlyFd(scheme);
+        if (isMonthlyFd && (!isValidPensionTerms(request.profitPercentage(), request.tenureMonths())
+                || !request.paidDate().plusMonths(request.tenureMonths()).equals(request.maturityDate()))) {
+            return general.response("error", "Monthly FD requires a valid rate, term, and matching maturity date", null);
+        }
 
         User userRef = userRepository.getReferenceById(request.userId());
         Nominee nomineeRef = nomineeRepository.getReferenceById(request.nomineeId());
@@ -486,6 +491,10 @@ public class AdminAPIService {
         UserScheme userScheme = createBaseUserScheme(userRef, scheme, nomineeRef, enrollmentDate, request.paidDate(),
                 maturityDate);
         userScheme.setPaidAmount(request.paidAmount());
+        if (isMonthlyFd) {
+            userScheme.setContractTotalInterestPercentage(request.profitPercentage());
+            userScheme.setContractTenureDays(request.tenureMonths());
+        }
 
         replaceLedgers(userScheme, request.profitLedger(), request.reedemLedger());
 
@@ -779,27 +788,45 @@ public class AdminAPIService {
             return general.response("error", "Paid amount must be greater than zero", null);
         }
         boolean isPension = "PENSION".equalsIgnoreCase(targetScheme.getPlanType());
+        boolean isMonthlyFd = isMonthlyFd(targetScheme);
         boolean isDailyDeposit = "DAILY_DEPOSIT".equalsIgnoreCase(targetScheme.getPlanType());
         if (isPension && !isValidPensionTerms(request.profitPercentage(), request.tenureMonths())) {
             return general.response("error", "Pension bonds require a valid monthly interest rate and term", null);
         }
+        if (isMonthlyFd && !isValidPensionTerms(request.profitPercentage(), request.tenureMonths())) {
+            return general.response("error", "Monthly FD requires a valid monthly profit rate and term", null);
+        }
         if (isPension && !request.paidDate().plusMonths(request.tenureMonths()).equals(request.maturityDate())) {
             return general.response("error", "Pension maturity date must match the contracted term", null);
+        }
+        if (isMonthlyFd
+                && !request.paidDate().plusMonths(request.tenureMonths()).equals(request.maturityDate())) {
+            return general.response("error", "Monthly FD maturity date must match the contracted term", null);
         }
         if (isDailyDeposit
                 && !request.paidDate().plusMonths(targetScheme.getTenureMonths()).equals(request.maturityDate())) {
             return general.response("error", "Daily Deposit maturity date must match the scheme term", null);
         }
-        boolean pensionTermsChanged = isPension && (userScheme.getPaidAmount() == null
+        Scheme currentScheme = userScheme.getScheme();
+        Double currentProfitPercentage = userScheme.getContractTotalInterestPercentage() != null
+                ? userScheme.getContractTotalInterestPercentage()
+                : currentScheme.getProfitPercentage();
+        Integer currentTenureMonths = userScheme.getContractTenureDays() != null
+                ? userScheme.getContractTenureDays()
+                : getSchemeTenureMonths(currentScheme);
+        boolean contractTermsChanged = (isPension || isMonthlyFd) && (userScheme.getPaidAmount() == null
                 || userScheme.getPaidAmount().compareTo(request.paidAmount()) != 0
-                || !java.util.Objects.equals(
-                        userScheme.getContractTotalInterestPercentage(), request.profitPercentage())
-                || !java.util.Objects.equals(
-                        userScheme.getContractTenureDays(), request.tenureMonths())
-                || !java.util.Objects.equals(userScheme.getPaidDate(), request.paidDate()));
-        if (pensionTermsChanged && userScheme.getProfitLedger().stream().anyMatch(UserSchemeProfitLedger::isPaid)) {
+                || !java.util.Objects.equals(currentProfitPercentage, request.profitPercentage())
+                || !java.util.Objects.equals(currentTenureMonths, request.tenureMonths())
+                || !java.util.Objects.equals(userScheme.getPaidDate(), request.paidDate())
+                || !java.util.Objects.equals(currentScheme.getSchemeId(), targetScheme.getSchemeId()));
+        if (contractTermsChanged && userScheme.getProfitLedger().stream().anyMatch(UserSchemeProfitLedger::isPaid)) {
             return general.response(
-                    "error", "Pension terms cannot be changed after an interest installment is marked paid", null);
+                    "error",
+                    isPension
+                            ? "Pension terms cannot be changed after an interest installment is marked paid"
+                            : "Monthly FD terms cannot be changed after a payout is marked paid",
+                    null);
         }
 
         LocalDateTime enrollmentDate = LocalDateTime.of(
@@ -813,8 +840,9 @@ public class AdminAPIService {
         userScheme.setScheme(targetScheme);
 
         userScheme.setPaidAmount(request.paidAmount());
-        userScheme.setContractTotalInterestPercentage(isPension ? request.profitPercentage() : null);
-        userScheme.setContractTenureDays(isPension ? request.tenureMonths() : null);
+        userScheme.setContractTotalInterestPercentage(
+                isPension || isMonthlyFd ? request.profitPercentage() : null);
+        userScheme.setContractTenureDays(isPension || isMonthlyFd ? request.tenureMonths() : null);
         userScheme.setPaidDate(request.paidDate());
         userScheme.setEnrollmentDate(enrollmentDate);
         userScheme.setNominee(nominee);
@@ -827,8 +855,11 @@ public class AdminAPIService {
                             userScheme.getScheme().getPayoutFrequency(),
                             userScheme.getScheme().getTenure()));
 
-        if (isPension && (pensionTermsChanged || userScheme.getProfitLedger().isEmpty())) {
+        if (isPension && (contractTermsChanged || userScheme.getProfitLedger().isEmpty())) {
             replacePensionInterestSchedule(userScheme, request.paidDate());
+        }
+        if (isMonthlyFd && (contractTermsChanged || userScheme.getProfitLedger().isEmpty())) {
+            replaceMonthlyFdInterestSchedule(userScheme, request.paidDate());
         }
 
         if (maturityDate.isEqual(today)) {
@@ -846,6 +877,20 @@ public class AdminAPIService {
     private boolean isValidPensionTerms(Double profitPercentage, Integer tenureMonths) {
         return profitPercentage != null && Double.isFinite(profitPercentage) && profitPercentage >= 0
                 && tenureMonths != null && tenureMonths > 0;
+    }
+
+    private boolean isMonthlyFd(Scheme scheme) {
+        return "FD".equalsIgnoreCase(scheme.getPlanType())
+                && "monthly".equalsIgnoreCase(scheme.getPayoutFrequency());
+    }
+
+    private Integer getSchemeTenureMonths(Scheme scheme) {
+        if (scheme.getTenureMonths() != null) {
+            return scheme.getTenureMonths();
+        }
+        return scheme.getTenure() == null
+                ? null
+                : Math.max(1, (int) Math.round(scheme.getTenure() / 30.0));
     }
 
     private boolean isPensionPayoutLedgerWithinContract(
@@ -873,6 +918,21 @@ public class AdminAPIService {
             UserSchemeProfitLedger payout = new UserSchemeProfitLedger();
             payout.setUserScheme(userScheme);
             payout.setProfitAmount(monthlyInterest);
+            payout.setProfitDate(enrollmentDate.plusMonths(month));
+            payout.setPaid(false);
+            userScheme.getProfitLedger().add(payout);
+        }
+    }
+
+    private void replaceMonthlyFdInterestSchedule(UserScheme userScheme, LocalDate enrollmentDate) {
+        userScheme.getProfitLedger().clear();
+        BigDecimal monthlyProfit = general.calculatePensionMonthlyInterestAmount(
+                userScheme.getPaidAmount(),
+                userScheme.getContractTotalInterestPercentage());
+        for (int month = 1; month <= userScheme.getContractTenureDays(); month++) {
+            UserSchemeProfitLedger payout = new UserSchemeProfitLedger();
+            payout.setUserScheme(userScheme);
+            payout.setProfitAmount(monthlyProfit);
             payout.setProfitDate(enrollmentDate.plusMonths(month));
             payout.setPaid(false);
             userScheme.getProfitLedger().add(payout);

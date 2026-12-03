@@ -259,6 +259,9 @@ const calculateSchemeMaturity = (startDate, scheme) => {
   if (scheme?.planType === "PENSION") {
     return calculateMaturityDateInMonths(startDate, scheme.tenureMonths);
   }
+  if (isMonthly(scheme)) {
+    return calculateMaturityDateInMonths(startDate, scheme.tenureMonths);
+  }
   if (
     !["SIP", "DAILY_DEPOSIT"].includes(scheme?.planType) ||
     !Number(scheme.tenureMonths)
@@ -289,23 +292,41 @@ const isQuarterlyFd = (scheme) =>
     .trim()
     .toLowerCase() === "quarterly";
 
+const isMonthly = (scheme) =>
+  String(scheme?.planType ?? "").toUpperCase() === "FD" &&
+  String(scheme?.payoutFrequency ?? "")
+    .trim()
+    .toLowerCase() === "monthly";
+
+const usesCustomMonthlyTerms = (scheme) =>
+  scheme?.planType === "PENSION" || isMonthly(scheme);
+
+const getSchemeTenureMonths = (scheme) =>
+  Number(scheme?.tenureMonths) ||
+  (Number(scheme?.tenure) > 0
+    ? Math.max(1, Math.round(Number(scheme.tenure) / 30))
+    : "");
+
 const buildQuarterlyProfitLedger = (
   paidAmountValue,
   paidDate,
   maturityDate,
   scheme,
+  overrides = {},
 ) => {
   const paidAmount = Number(paidAmountValue);
-  const profitPercentage = Number(scheme?.profitPercentage);
+  const profitPercentage = Number(
+    overrides.profitPercentage ?? scheme?.profitPercentage,
+  );
+  const tenureMonths = Number(overrides.tenureMonths);
   const minimumAmount = Number(scheme?.minimumAmount);
   const maximumAmountValue = scheme?.maximumAmount;
   const maximumAmount =
     maximumAmountValue == null ? null : Number(maximumAmountValue);
 
   if (
-    // !isQuarterlyFd(scheme) ||       // Only build quarterly profit ledger for quarterly FDs
     scheme?.minimumAmount == null ||
-    scheme?.profitPercentage == null ||
+    (scheme?.profitPercentage == null && overrides.profitPercentage == null) ||
     !Number.isFinite(paidAmount) ||
     !Number.isFinite(minimumAmount) ||
     paidAmount < minimumAmount ||
@@ -327,12 +348,13 @@ const buildQuarterlyProfitLedger = (
   const currentDate = toDateKey(new Date());
   const payouts = [];
 
-  for (let quarter = 1; ; quarter += 1) {
-    let intervalMonths = isQuarterlyFd(scheme) ? quarter * 3 : quarter ;  // Quarterly FDs pay every 3 months, others pay every month
+  for (let payoutNumber = 1; ; payoutNumber += 1) {
+    if (isMonthly(scheme) && payoutNumber > tenureMonths) break;
+    const intervalMonths = isQuarterlyFd(scheme)
+      ? payoutNumber * 3
+      : payoutNumber;
     const profitDate = calculateMaturityDateInMonths(paidDate, intervalMonths);
-    // console.log(profitDate)
-    // console.log(toDateKey(new Date()))
-    if (!profitDate || profitDate > maturityDate ) {
+    if (!profitDate || profitDate > maturityDate) {
       break;
     }
     payouts.push({
@@ -397,14 +419,12 @@ export default function UserDrawer({ user, onClose, onSaved }) {
             ...current,
             schemeId: first.schemeId,
             maturityDate: calculateSchemeMaturity(current.paidDate, first),
-            profitPercentage:
-              first.planType === "PENSION"
-                ? String(first.profitPercentage ?? "")
-                : current.profitPercentage,
-            tenureMonths:
-              first.planType === "PENSION"
-                ? String(first.tenureMonths ?? "")
-                : current.tenureMonths,
+            profitPercentage: usesCustomMonthlyTerms(first)
+              ? String(first.profitPercentage ?? "")
+              : current.profitPercentage,
+            tenureMonths: usesCustomMonthlyTerms(first)
+              ? String(getSchemeTenureMonths(first))
+              : current.tenureMonths,
           };
         });
       })
@@ -537,12 +557,12 @@ export default function UserDrawer({ user, onClose, onSaved }) {
     const first = schemes[0];
     setForm({
       ...emptyForm(first?.schemeId ?? ""),
-      profitPercentage:
-        first?.planType === "PENSION"
-          ? String(first.profitPercentage ?? "")
-          : "",
-      tenureMonths:
-        first?.planType === "PENSION" ? String(first.tenureMonths ?? "") : "",
+      profitPercentage: usesCustomMonthlyTerms(first)
+        ? String(first.profitPercentage ?? "")
+        : "",
+      tenureMonths: usesCustomMonthlyTerms(first)
+        ? String(getSchemeTenureMonths(first))
+        : "",
     });
     setEditingBond(null);
     setAddFormOpen(false);
@@ -553,14 +573,19 @@ export default function UserDrawer({ user, onClose, onSaved }) {
     setForm((current) => {
       const updated = { ...current, [name]: value };
       const scheme = schemes.find((item) => item.schemeId === updated.schemeId);
-      if (name === "schemeId" && scheme?.planType === "PENSION") {
-        updated.profitPercentage = String(scheme.profitPercentage ?? "");
-        updated.tenureMonths = String(scheme.tenureMonths ?? "");
+      if (name === "schemeId") {
+        updated.profitPercentage = usesCustomMonthlyTerms(scheme)
+          ? String(scheme.profitPercentage ?? "")
+          : "";
+        updated.tenureMonths = usesCustomMonthlyTerms(scheme)
+          ? String(getSchemeTenureMonths(scheme))
+          : "";
       }
       if (
         name === "paidDate" ||
         name === "schemeId" ||
-        (name === "tenureMonths" && scheme?.planType === "PENSION")
+        ((name === "tenureMonths" || name === "profitPercentage") &&
+          usesCustomMonthlyTerms(scheme))
       ) {
         updated.maturityDate = calculateSchemeMaturity(
           updated.paidDate,
@@ -600,15 +625,31 @@ export default function UserDrawer({ user, onClose, onSaved }) {
           updated.dailyDepositLedger = [];
         }
       }
-      if (
-        !isEditing &&
-        ["schemeId", "paidAmount", "paidDate", "maturityDate"].includes(name)
-      ) {
-        const manualRows = current.profitLedger.filter(
-          (entry) =>
+      const ledgerFields = [
+        "schemeId",
+        "paidAmount",
+        "paidDate",
+        "maturityDate",
+        "profitPercentage",
+        "tenureMonths",
+      ];
+      const shouldBuildFdLedger =
+        (isQuarterlyFd(scheme) || isMonthly(scheme)) &&
+        (!isEditing || isMonthly(scheme));
+      if (shouldBuildFdLedger && ledgerFields.includes(name)) {
+        const manualRows = current.profitLedger.filter((entry) => {
+          if (isMonthly(scheme) && isEditing) {
+            return (
+              !entry._autoGenerated &&
+              entry.id == null &&
+              (entry.profitAmount !== "" || entry.profitDate)
+            );
+          }
+          return (
             !entry._autoGenerated &&
-            (entry.id != null || entry.profitAmount !== "" || entry.profitDate),
-        );
+            (entry.id != null || entry.profitAmount !== "" || entry.profitDate)
+          );
+        });
         updated.profitLedger = [
           ...manualRows,
           ...buildQuarterlyProfitLedger(
@@ -616,6 +657,12 @@ export default function UserDrawer({ user, onClose, onSaved }) {
             updated.paidDate,
             updated.maturityDate,
             scheme,
+            isMonthly(scheme)
+              ? {
+                  profitPercentage: updated.profitPercentage,
+                  tenureMonths: updated.tenureMonths,
+                }
+              : undefined,
           ),
         ];
       }
@@ -731,7 +778,9 @@ export default function UserDrawer({ user, onClose, onSaved }) {
       profitPercentage: String(
         bond.profitPercentage ?? matched?.profitPercentage ?? "",
       ),
-      tenureMonths: String(bond.tenureMonths ?? matched?.tenureMonths ?? ""),
+      tenureMonths: String(
+        bond.tenureMonths ?? getSchemeTenureMonths(matched) ?? "",
+      ),
       profitLedger: toFormLedger(bond.profitLedger, "profit"),
       reedemLedger: toFormLedger(bond.reedemLedger, "redeem"),
       sipLedger: installments.map((entry) => ({
@@ -769,20 +818,34 @@ export default function UserDrawer({ user, onClose, onSaved }) {
     if (!form.paidDate) return "Please choose a valid paid date.";
     if (!form.maturityDate) return "Please choose a valid maturity date.";
     const scheme = schemes.find((item) => item.schemeId === form.schemeId);
-    if (scheme?.planType === "PENSION") {
+    if (usesCustomMonthlyTerms(scheme)) {
       const interestPercentage = Number(form.profitPercentage);
       const tenureMonths = Number(form.tenureMonths);
-      if (!Number.isFinite(interestPercentage) || interestPercentage < 0) {
-        return "Monthly interest percentage must be zero or greater.";
+      if (
+        form.profitPercentage === "" ||
+        !Number.isFinite(interestPercentage) ||
+        interestPercentage < 0
+      ) {
+        return scheme?.planType === "PENSION"
+          ? "Monthly interest percentage must be zero or greater."
+          : "Monthly profit percentage must be zero or greater.";
       }
-      if (!Number.isInteger(tenureMonths) || tenureMonths < 1) {
-        return "Pension term must be a positive whole number of months.";
+      if (
+        form.tenureMonths === "" ||
+        !Number.isInteger(tenureMonths) ||
+        tenureMonths < 1
+      ) {
+        return scheme?.planType === "PENSION"
+          ? "Pension term must be a positive whole number of months."
+          : "Monthly FD term must be a positive whole number of months.";
       }
       if (
         form.maturityDate !==
         calculateMaturityDateInMonths(form.paidDate, tenureMonths)
       ) {
-        return "Maturity date must match the contracted pension term.";
+        return scheme?.planType === "PENSION"
+          ? "Maturity date must match the contracted pension term."
+          : "Maturity date must match the selected monthly FD term.";
       }
     }
     const day = (v) => String(v || "").slice(0, 10); // "2026-02-20T00:00:00" -> "2026-02-20"
@@ -895,7 +958,7 @@ export default function UserDrawer({ user, onClose, onSaved }) {
             : Number(form.paidAmount),
       paidDate: form.paidDate,
       maturityDate: form.maturityDate,
-      ...(selectedScheme?.planType === "PENSION"
+      ...(usesCustomMonthlyTerms(selectedScheme)
         ? {
             profitPercentage: Number(form.profitPercentage),
             tenureMonths: Number(form.tenureMonths),

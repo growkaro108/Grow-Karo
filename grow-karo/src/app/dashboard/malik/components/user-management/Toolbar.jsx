@@ -44,18 +44,7 @@ export default function Toolbar({
     onStatusChange("all");
     onSchemeChange("all");
   };
-  // Function to sanitize the query input allowed characters: a-z, A-Z, 0-9, @, ., and spaces. Limit to 50 characters.
- const sanitizeQuery = (input) => {
-    if (typeof input !== "string") return "";
-
-    return input.slice(0, 50) // enforce max length
-      // Keep only a-z, A-Z, 0-9, @, ., and spaces
-      .replace(/[^a-zA-Z0-9@. ]/g, "") 
-      // Collapse multiple spaces into a single space
-      .replace(/\s+/g, " ")
-      // Remove spaces if they are at the very beginning or end
-      .trim()
-  };
+  
   return (
     <div className="mb-4 rounded-2xl border border-slate-800 bg-[#111827] p-4 shadow-lg shadow-black/20">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -68,7 +57,7 @@ export default function Toolbar({
           )}
           <input
             value={query}
-            onChange={(e) => onQueryChange(sanitizeQuery(e.target.value))}
+            onChange={(e) => onQueryChange(e.target.value)}
             placeholder="Search by name, email, or user ID..."
             className={`w-full rounded-lg border border-slate-800 bg-[#0F172A] py-2.5 pl-9 pr-3 text-sm text-slate-200 placeholder:text-slate-500 ${loading ? "focus:border-[#fcd34d]" : "focus:border-teal-500"} focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30`}
           />

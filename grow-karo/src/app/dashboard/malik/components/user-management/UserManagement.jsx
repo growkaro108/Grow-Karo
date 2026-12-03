@@ -7,7 +7,7 @@ import {
 } from "../../../../../../services/malikService";
 import { TableRowLoader } from "@/loader/TableRowLoader";
 import dynamic from "next/dynamic";
-import { sanitizePayload, validatePayload } from "./format";
+import { sanitizePayload, sanitizeQuery, validatePayload } from "./format";
 // import { AddUser } from "./AddUser";
 const AddUser = dynamic(() => import("./AddUser"), {
   loading: () => (
@@ -112,7 +112,7 @@ export default function UserManagement() {
     async (signal) => {
       setLoading(true);
       try {
-        const res = await fetchAllUsers(query, currentPage, pageSize, {
+        const res = await fetchAllUsers(debouncedQuery, currentPage, pageSize, {
           signal,
         });
         if (!res || !Array.isArray(res.content)) {
@@ -130,11 +130,11 @@ export default function UserManagement() {
         setLoading(false);
       }
     },
-    [currentPage, pageSize, query],
+    [currentPage, pageSize, debouncedQuery],
   );
   useEffect(() => {
     const timer = setTimeout(() => {
-      setDebouncedQuery(query);
+      setDebouncedQuery(sanitizeQuery(query));
     }, 700); // adjust delay to taste
     return () => clearTimeout(timer);
   }, [query]);

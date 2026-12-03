@@ -78,7 +78,12 @@ public class UserSchemePayoutProcessor {
         }
 
         BigDecimal paidAmount = userScheme.getPaidAmount();
-        Double profitPercentage = userScheme.getScheme().getProfitPercentage();
+        Scheme scheme = userScheme.getScheme();
+        boolean isMonthlyFd = "FD".equalsIgnoreCase(scheme.getPlanType())
+                && "monthly".equalsIgnoreCase(scheme.getPayoutFrequency());
+        Double profitPercentage = isMonthlyFd && userScheme.getContractTotalInterestPercentage() != null
+                ? userScheme.getContractTotalInterestPercentage()
+                : scheme.getProfitPercentage();
         BigDecimal minimumAmount = userScheme.getScheme().getMinimumAmount();
         LocalDate nextPayoutDate = userScheme.getNextPayoutDate();
 
@@ -102,8 +107,8 @@ public class UserSchemePayoutProcessor {
                     "UserScheme id=" + userScheme.getUserSchemeId() + " computed invalid profit: " + newProfit);
         }
 
-        Scheme s = userScheme.getScheme();
-        int days = general.resolvePeriodDays(userScheme.getEnrollmentDate(), s.getPayoutFrequency(), s.getTenure());
+        int days = general.resolvePeriodDays(
+                userScheme.getEnrollmentDate(), scheme.getPayoutFrequency(), scheme.getTenure());
 
         UserSchemeProfitLedger ledgerEntry = new UserSchemeProfitLedger();
         ledgerEntry.setUserScheme(userScheme);

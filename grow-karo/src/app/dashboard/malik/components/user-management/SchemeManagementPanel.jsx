@@ -6,7 +6,7 @@ import {
   Percent,
   Plus,
 } from "lucide-react";
-import { currency, daysToMonths } from "./format";
+import { currency, daysToMonths, isMonthly } from "./format";
 import { useEffect } from "react";
 // import DailyDepositRows from "./DailyDepositRows";
 import dynamic from "next/dynamic";
@@ -41,7 +41,7 @@ function SchemeSummary({ scheme }) {
         {/* <span className="text-[13px] text-slate-500">Interest</span> */}
         <span className="text-[15px] font-semibold text-emerald-400">
           {scheme.profitPercentage ?? "0"}%{" "}
-          {isPension
+          {isPension || isMonthly(scheme)
             ? "/mo"
             : isDailyDeposit
               ? " · whole term"
@@ -74,9 +74,9 @@ function SchemeSummary({ scheme }) {
           </span>
         </div>
       )}
-      {isPension && (
+      {(isPension || isMonthly(scheme)) && (
         <div className="col-span-2 text-xs text-slate-400">
-          Default monthly interest rate; individual bond terms can be changed.
+          Default monthly rate; each bond can use its own rate and term.
         </div>
       )}
     </div>
@@ -320,6 +320,12 @@ export default function SchemeManagementPanel({
   onAddDailyDeposit,
   onRemoveDailyDeposit,
 }) {
+  const isPensionOrMonthly = Boolean(
+    selectedScheme &&
+      (selectedScheme.planType?.toUpperCase() === "PENSION" ||
+        isMonthly(selectedScheme)),
+  );
+
   return (
     <div
       ref={formTopRef}
@@ -566,7 +572,7 @@ export default function SchemeManagementPanel({
                     className={`mt-1 ${inputClass}`}
                   />
                 </label>
-                {selectedScheme?.planType === "PENSION" && (
+                {isPensionOrMonthly && (
                   <>
                     <label className="text-xs text-slate-400">
                       Monthly interest rate (%)
@@ -574,7 +580,7 @@ export default function SchemeManagementPanel({
                         name="profitPercentage"
                         type="number"
                         min="0"
-                        step="0.01"
+                        step={isMonthly(selectedScheme) ? "0.01" : "1"}
                         value={form.profitPercentage}
                         onChange={updateForm}
                         required
@@ -621,12 +627,12 @@ export default function SchemeManagementPanel({
                     value={form.maturityDate}
                     onChange={updateForm}
                     min={form.paidDate || undefined}
-                    readOnly={selectedScheme?.planType === "PENSION"}
+                    readOnly={isPensionOrMonthly}
                     required
                     className={`mt-1 ${inputClass}`}
                   />
                   <span className="mt-1 block text-[10px] text-slate-500">
-                    {selectedScheme?.planType === "PENSION"
+                    {isPensionOrMonthly
                       ? "Calculated from enrollment date and the individual contract term."
                       : "Calculated from enrollment date and tenure; editable."}
                   </span>
@@ -659,6 +665,11 @@ export default function SchemeManagementPanel({
                         amount and scheduled every 3 months through maturity.
                       </p>
                     )}
+                  {isMonthly(selectedScheme) && (
+                    <p className="text-xs text-slate-400">
+                      Monthly profit rows use this bond&apos;s rate and term.
+                    </p>
+                  )}
                   <LedgerRows
                     type="profit"
                     rows={form.profitLedger}

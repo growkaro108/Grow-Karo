@@ -462,7 +462,7 @@ export default function BondCard({
                 : isQuarterly
                   ? "GKM0"
                   : isMonthly
-                    ? "GKFPP0"
+                    ? "GKI0"
                     : "GKFD")
             }
             onChange={(e) => onBondFormChange("bondNumber", e.target.value)}

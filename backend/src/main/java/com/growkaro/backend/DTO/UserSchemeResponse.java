@@ -69,6 +69,9 @@ public record UserSchemeResponse(
                                 .map(UserSchemeReedemLedgerResponse::fromEntity)
                                 .toList();
                 boolean isPension = "PENSION".equalsIgnoreCase(us.getScheme().getPlanType());
+                boolean isMonthlyFd = "FD".equalsIgnoreCase(us.getScheme().getPlanType())
+                                && "monthly".equalsIgnoreCase(us.getScheme().getPayoutFrequency());
+                boolean usesContractTerms = isPension || isMonthlyFd;
                 BigDecimal profitRedeemed = isPension
                                 ? GENERAL.countCompletedPensionInterestRedeemed(us)
                                 : reedemLedger.stream()
@@ -76,13 +79,13 @@ public record UserSchemeResponse(
                                                 .reduce(BigDecimal.ZERO, BigDecimal::add);
                 Scheme s = us.getScheme();
                 BigDecimal maturityAmount = GENERAL.calculateMaturityAmount(us);
-                Double profitPercentage = isPension && us.getContractTotalInterestPercentage() != null
+                Double profitPercentage = usesContractTerms && us.getContractTotalInterestPercentage() != null
                                 ? us.getContractTotalInterestPercentage()
                                 : s.getProfitPercentage();
-                Integer tenureMonths = isPension && us.getContractTenureDays() != null
+                Integer tenureMonths = usesContractTerms && us.getContractTenureDays() != null
                                 ? us.getContractTenureDays()
                                 : s.getTenureMonths();
-                Integer tenure = isPension && us.getPaidDate() != null && us.getMaturityDate() != null
+                Integer tenure = usesContractTerms && us.getPaidDate() != null && us.getMaturityDate() != null
                                 ? Math.toIntExact(ChronoUnit.DAYS.between(us.getPaidDate(), us.getMaturityDate()))
                                 : s.getTenure();
                 BigDecimal contractInterestAmount = isPension

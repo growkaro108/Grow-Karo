@@ -15,7 +15,11 @@ export function formatEvery4Digits(value) {
     .replace(/\D/g, "") // keep digits only
     .replace(/(\d{4})(?=\d)/g, "$1 ");
 }
-export const isMonthly = (bond) => bond.planType == "FD" && bond.payoutCycle == "Monthly";
+export const isMonthly = (bond) =>
+  String(bond?.planType ?? "").toUpperCase() === "FD" &&
+  String(bond?.payoutCycle || bond?.payoutFrequency || "")
+    .trim()
+    .toLowerCase() === "monthly";
 
 export const toDateKey = (value) => {
   if (value == null || value === "") return null;
@@ -294,32 +298,92 @@ export const calculateMaturityAmount = (bond) => {
 // if months eg. 2 month 4 days
 // if days eg. 4 days
 
-export const daysToMonths = (days) => {
-  if (days === null || days === undefined || isNaN(days)) return "--";
+const pluralize = (count, singular, plural) =>
+  `${count} ${count === 1 ? singular : plural}`;
 
-  let remaining = Number(days);
-  const result = [];
+const parseDate = (value) => {
+  if (!value) return null;
 
-  // Years
-  const years = Math.floor(remaining / 365);
-  if (years > 0) {
-    result.push(`${years} yr`);
-    remaining %= 365;
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime())
+      ? null
+      : new Date(value.getFullYear(), value.getMonth(), value.getDate());
   }
 
-  // Months
-  const months = Math.floor(remaining / 30);
-  if (months > 0) {
-    result.push(`${months} month`);
-    remaining %= 30;
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+
+    // Match DD-MM-YYYY or DD/MM/YYYY
+    const dmyMatch = /^(\d{2})[-/](\d{2})[-/](\d{4})$/.exec(trimmed);
+    if (dmyMatch) {
+      const day = Number(dmyMatch[1]);
+      const month = Number(dmyMatch[2]) - 1;
+      const year = Number(dmyMatch[3]);
+      const localDate = new Date(year, month, day);
+      // Guard against invalid dates like 31-02-2025 rolling over
+      if (
+        localDate.getFullYear() === year &&
+        localDate.getMonth() === month &&
+        localDate.getDate() === day
+      ) {
+        return localDate;
+      }
+      return null;
+    }
+
+    // Match YYYY-MM-DD
+    const ymdMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+    if (ymdMatch) {
+      const year = Number(ymdMatch[1]);
+      const month = Number(ymdMatch[2]) - 1;
+      const day = Number(ymdMatch[3]);
+      const localDate = new Date(year, month, day);
+      return Number.isNaN(localDate.getTime()) ? null : localDate;
+    }
   }
 
-  // Days (only if non-zero)
-  if (remaining > 0) {
-    result.push(`${remaining} days`);
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate());
+};
+
+// Days in a specific calendar month (1-indexed month: 1 = Jan, 12 = Dec)
+const daysInCalendarMonth = (year, month1Indexed) =>
+  new Date(year, month1Indexed, 0).getDate();
+
+export const tenureBetweenDates = (enrollmentDate, maturityDate) => {
+  const start = parseDate(enrollmentDate);
+  const end = parseDate(maturityDate);
+  console.log(enrollmentDate, maturityDate);
+
+  if (!start || !end) return "--";
+  if (end < start) return "0 days";
+
+  let years = end.getFullYear() - start.getFullYear();
+  let months = end.getMonth() - start.getMonth();
+  let days = end.getDate() - start.getDate();
+
+  // Borrow days from the previous calendar month if end day < start day
+  if (days < 0) {
+    months -= 1;
+    const prevMonth = end.getMonth() === 0 ? 12 : end.getMonth();
+    const prevYear =
+      end.getMonth() === 0 ? end.getFullYear() - 1 : end.getFullYear();
+    days += daysInCalendarMonth(prevYear, prevMonth);
   }
 
-  return result.length > 0 ? result.join(" ") : "0 days";
+  // Borrow months from the previous year if end month < start month
+  if (months < 0) {
+    years -= 1;
+    months += 12;
+  }
+
+  const parts = [];
+  if (years > 0) parts.push(pluralize(years, "yr", "yrs"));
+  if (months > 0) parts.push(pluralize(months, "month", "months"));
+  if (days > 0) parts.push(pluralize(days, "day", "days"));
+
+  return parts.length > 0 ? parts.join(" ") : "0 days";
 };
 
 /**
@@ -464,3 +528,56 @@ export function sanitizePayload(rawInput) {
 
   return payload;
 }
+
+// Function to sanitize the query input allowed characters: a-z, A-Z, 0-9, @, ., and spaces. Limit to 50 characters.
+export const sanitizeQuery = (input) => {
+  if (typeof input !== "string") return "";
+
+  return (
+    input
+      .slice(0, 50) // enforce max length
+      // Keep only a-z, A-Z, 0-9, @, ., and spaces
+      .replace(/[^a-zA-Z0-9@. ]/g, "")
+      // Collapse multiple spaces into a single space
+      .replace(/\s+/g, " ")
+      // Remove spaces if they are at the very beginning or end
+      .trim()
+  );
+};
+export const daysToMonths = (days) => {
+  console.log("daysToMonths", days);
+
+  if (days === null || days === undefined || isNaN(days)) return "--";
+
+  let remaining = Number(days);
+
+  const result = [];
+
+  // Years
+
+  const years = Math.floor(remaining / 365);
+
+  if (years > 0) {
+    result.push(`${years} yr`);
+
+    remaining %= 365;
+  }
+
+  // Months
+
+  const months = Math.floor(remaining / 30);
+
+  if (months > 0) {
+    result.push(`${months} month`);
+
+    remaining %= 30;
+  }
+
+  // Days (only if non-zero)
+
+  if (remaining > 0) {
+    result.push(`${remaining} days`);
+  }
+
+  return result.length > 0 ? result.join(" ") : "0 days";
+};

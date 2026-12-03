@@ -1,6 +1,6 @@
 import React, { forwardRef } from "react";
 import { Phone, Globe, Mail } from "lucide-react";
-import { daysToMonths, isMonthly, keepLettersAndSpaces } from "./user-management/format";
+import { daysToMonths, isMonthly, keepLettersAndSpaces, tenureBetweenDates } from "./user-management/format";
 
 /**
  * BondCertificate — renders an Investment Bond form as SVG (A4 portrait, matches the printed bond).
@@ -249,14 +249,14 @@ const BondCertificate = forwardRef(function BondCertificate(
   const investValues = isDailyDeposit
     ? [
         "Daily Deposit Plan",
-        `${bond.tenureMonths || (bond.tenure ? daysToMonths(bond.tenure) : "")} Month`,
+        `${bond.tenureMonths || (bond.tenure ? tenureBetweenDates(bond.enrollmentDate, bond.maturityDate) : "")} Month`,
         bond.profitPercentage == null ? "" : `${bond.profitPercentage}%`,
       ]
     : [
         isPension && bond.tenureMonths
           ? `${bond.tenureMonths} Months`
           : bond.tenure
-            ? `${daysToMonths(bond.tenure)}`
+            ? `${tenureBetweenDates(bond.enrollmentDate, bond.maturityDate)}`
             : bond.tenureMonths
               ? `${bond.tenureMonths} Months`
               : "",

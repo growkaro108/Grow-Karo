@@ -753,6 +753,23 @@ public class General {
                     .max(BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP);
         }
 
+        Scheme scheme = bond.getScheme();
+        boolean isMonthlyFd = "FD".equalsIgnoreCase(scheme.getPlanType())
+                && "monthly".equalsIgnoreCase(scheme.getPayoutFrequency());
+        if (isMonthlyFd) {
+            double profitPercentage = bond.getContractTotalInterestPercentage() != null
+                    ? bond.getContractTotalInterestPercentage()
+                    : scheme.getProfitPercentage();
+            int months = bond.getContractTenureDays() != null
+                    ? bond.getContractTenureDays()
+                    : scheme.getTenureMonths() != null
+                            ? scheme.getTenureMonths()
+                            : fequencyToMonths(scheme.getPayoutFrequency(), scheme.getTenure());
+            BigDecimal interest = calculatePensionInterestAmount(paidAmount, profitPercentage, months);
+            return paidAmount.add(interest).subtract(countReedem(bond.getReedemLedger()))
+                    .max(BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP);
+        }
+
         double profitPercentage = bond.getScheme().getProfitPercentage();
 
         // Convert profit percentage to BigDecimal safely avoiding double precision

@@ -61,13 +61,16 @@ public record UserPortfolio(
         Scheme scheme = us.getScheme();
         Nominee nominee = us.getNominee();
         boolean isPension = "PENSION".equalsIgnoreCase(scheme.getPlanType());
-        Double profitPercentage = isPension && us.getContractTotalInterestPercentage() != null
+        boolean isMonthlyFd = "FD".equalsIgnoreCase(scheme.getPlanType())
+                && "monthly".equalsIgnoreCase(scheme.getPayoutFrequency());
+        boolean usesContractTerms = isPension || isMonthlyFd;
+        Double profitPercentage = usesContractTerms && us.getContractTotalInterestPercentage() != null
                 ? us.getContractTotalInterestPercentage()
                 : scheme.getProfitPercentage();
-        Integer tenureMonths = isPension && us.getContractTenureDays() != null
+        Integer tenureMonths = usesContractTerms && us.getContractTenureDays() != null
                 ? us.getContractTenureDays()
                 : scheme.getTenureMonths();
-        Integer tenure = isPension && us.getPaidDate() != null && us.getMaturityDate() != null
+        Integer tenure = usesContractTerms && us.getPaidDate() != null && us.getMaturityDate() != null
                 ? Math.toIntExact(ChronoUnit.DAYS.between(us.getPaidDate(), us.getMaturityDate()))
                 : scheme.getTenure();
         return new UserPortfolio(
