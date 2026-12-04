@@ -545,7 +545,7 @@ export const sanitizeQuery = (input) => {
   );
 };
 export const daysToMonths = (days) => {
-  console.log("daysToMonths", days);
+  // console.log("daysToMonths", days);
 
   if (days === null || days === undefined || isNaN(days)) return "--";
 
@@ -581,3 +581,88 @@ export const daysToMonths = (days) => {
 
   return result.length > 0 ? result.join(" ") : "0 days";
 };
+/**
+ * Validates inputs required to generate a payout/profit schedule.
+ * @param {object} params
+ * @returns {{ valid: boolean, reason: string | null, reasons: string[] }}
+ */
+export function validateScheduleInputs({
+  scheme,
+  overrides = {},
+  paidAmount,
+  minimumAmount,
+  maximumAmountValue,
+  maximumAmount,
+  profitPercentage,
+  paidDate,
+  maturityDate,
+  isValidDate,
+}) {
+  const paidTime = isValidDate?.(paidDate) ? new Date(paidDate).getTime() : NaN;
+  const maturityTime = isValidDate?.(maturityDate)
+    ? new Date(maturityDate).getTime()
+    : NaN;
+
+  const rules = [
+    {
+      failed: scheme?.minimumAmount == null,
+      reason: "Missing scheme.minimumAmount",
+    },
+    {
+      failed:
+        scheme?.profitPercentage == null && overrides?.profitPercentage == null,
+      reason: "Missing profitPercentage (both scheme and overrides are null)",
+    },
+    {
+      failed: !Number.isFinite(paidAmount),
+      reason: `Invalid paidAmount: ${paidAmount}`,
+    },
+    {
+      failed: !Number.isFinite(minimumAmount),
+      reason: `Invalid minimumAmount: ${minimumAmount}`,
+    },
+    {
+      failed: paidAmount < minimumAmount,
+      reason: `paidAmount (${paidAmount}) is less than minimumAmount (${minimumAmount})`,
+    },
+    {
+      failed: maximumAmountValue != null && !Number.isFinite(maximumAmount),
+      reason: `Invalid maximumAmount: ${maximumAmount}`,
+    },
+    {
+      failed: maximumAmountValue != null && paidAmount > maximumAmount,
+      reason: `paidAmount (${paidAmount}) exceeds maximumAmount (${maximumAmount})`,
+    },
+    {
+      failed: !Number.isFinite(profitPercentage),
+      reason: `Invalid profitPercentage: ${profitPercentage}`,
+    },
+    {
+      failed: profitPercentage < 0,
+      reason: `profitPercentage cannot be negative: ${profitPercentage}`,
+    },
+    {
+      failed: Number.isNaN(paidTime),
+      reason: `Invalid paidDate: ${paidDate}`,
+    },
+    {
+      failed: Number.isNaN(maturityTime),
+      reason: `Invalid maturityDate: ${maturityDate}`,
+    },
+    {
+      failed:
+        !Number.isNaN(paidTime) &&
+        !Number.isNaN(maturityTime) &&
+        maturityTime <= paidTime,
+      reason: `maturityDate (${maturityDate}) must be after paidDate (${paidDate})`,
+    },
+  ];
+
+  const reasons = rules.filter((rule) => rule.failed).map((rule) => rule.reason);
+
+  return {
+    valid: reasons.length === 0,
+    reason: reasons[0] ?? null,
+    reasons,
+  };
+}

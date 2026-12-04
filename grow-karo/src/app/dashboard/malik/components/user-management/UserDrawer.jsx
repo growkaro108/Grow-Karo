@@ -43,6 +43,8 @@ import {
   toDateInputValue,
   toDateKey,
   formatEvery4Digits,
+  validationRules,
+  validateScheduleInputs,
 } from "./format";
 import dynamic from "next/dynamic";
 import TabLoader from "@/loader/TabLoader";
@@ -315,29 +317,38 @@ const buildQuarterlyProfitLedger = (
   overrides = {},
 ) => {
   const paidAmount = Number(paidAmountValue);
-  const profitPercentage = Number(
-    overrides.profitPercentage ?? scheme?.profitPercentage,
-  );
-  const tenureMonths = Number(overrides.tenureMonths);
+
   const minimumAmount = Number(scheme?.minimumAmount);
   const maximumAmountValue = scheme?.maximumAmount;
   const maximumAmount =
     maximumAmountValue == null ? null : Number(maximumAmountValue);
 
-  if (
-    scheme?.minimumAmount == null ||
-    (scheme?.profitPercentage == null && overrides.profitPercentage == null) ||
-    !Number.isFinite(paidAmount) ||
-    !Number.isFinite(minimumAmount) ||
-    paidAmount < minimumAmount ||
-    (maximumAmountValue != null &&
-      (!Number.isFinite(maximumAmount) || paidAmount > maximumAmount)) ||
-    !Number.isFinite(profitPercentage) ||
-    profitPercentage < 0 ||
-    !isValidDate(paidDate) ||
-    !isValidDate(maturityDate) ||
-    maturityDate <= paidDate
-  ) {
+  const safeOverrides = overrides ?? {};
+  const profitPercentage = Number(
+    safeOverrides.profitPercentage ?? scheme?.profitPercentage,
+  );
+  const tenureMonths = Number(safeOverrides.tenureMonths);
+
+  const validation = validateScheduleInputs({
+    scheme,
+    overrides: safeOverrides,
+    paidAmountValue,
+    paidAmount,
+    minimumAmount,
+    maximumAmountValue,
+    maximumAmount,
+    profitPercentage,
+    tenureMonths,
+    paidDate,
+    maturityDate,
+    isValidDate,
+  });
+
+  if (!validation.valid) {
+    // errorMessage("Schedule validation failed: " + validation.reason);
+    console.warn("Schedule validation failed:", validation.reason, {
+      allReasons: validation.reasons,
+    });
     return [];
   }
 

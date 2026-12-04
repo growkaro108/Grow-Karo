@@ -263,15 +263,18 @@ public class AdminAPIService {
     })
     public List<SchemeResponse> updateScheme(String id, ReceiveSchemeData receiveData) {
         if (id == null || id.isBlank() || receiveData == null) {
+            log.error("Invalid scheme ID or receiveData: id={}, receiveData={}", id, receiveData);
             return null;
         }
         if (!general.isValidSchemeData(receiveData)) {
+            log.error("Invalid scheme data provided for update: {}", receiveData);
             return null;
         }
 
         try {
             Scheme existingSchemeData = schemeRepository.findById(id).orElse(null);
             if (existingSchemeData == null) {
+                log.error("Scheme with ID {} not found for update", id);
                 return null;
             }
 
@@ -289,6 +292,12 @@ public class AdminAPIService {
                     existingSchemeData::setPayoutFrequency);
             general.applyIfChanged(receiveData.tenure(), existingSchemeData.getTenure(),
                     existingSchemeData::setTenure);
+
+            general.applyIfChanged(receiveData.maximumAmount(), existingSchemeData.getMaximumAmount(),
+                    existingSchemeData::setMaximumAmount);
+            general.applyIfChanged(receiveData.minimumAmount(), existingSchemeData.getMinimumAmount(),
+                    existingSchemeData::setMinimumAmount);
+
             general.applyIfChanged(receiveData.profitPercentage(),
                     existingSchemeData.getProfitPercentage(),
                     existingSchemeData::setProfitPercentage);
@@ -477,7 +486,8 @@ public class AdminAPIService {
         boolean isMonthlyFd = isMonthlyFd(scheme);
         if (isMonthlyFd && (!isValidPensionTerms(request.profitPercentage(), request.tenureMonths())
                 || !request.paidDate().plusMonths(request.tenureMonths()).equals(request.maturityDate()))) {
-            return general.response("error", "Monthly FD requires a valid rate, term, and matching maturity date", null);
+            return general.response("error", "Monthly FD requires a valid rate, term, and matching maturity date",
+                    null);
         }
 
         User userRef = userRepository.getReferenceById(request.userId());

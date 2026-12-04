@@ -2,6 +2,17 @@ import React, { useRef, useState } from "react";
 import { errorMessage } from "@/components/Message";
 import { extractUserFieldsFromPdf } from "./pdfUserImport";
 
+function getFirstName(name) {
+  const cleanedName = name
+    .trim()
+    .replace(/^(mr|mrs|ms|miss|dr|prof|shri|smt|kumari|kumar|md)\.?\s+/i, "")
+    .split(/\s+/)[0]
+    ?.replace(/[^a-z0-9]/gi, "");
+
+  if (!cleanedName) return "";
+  return cleanedName[0].toUpperCase() + cleanedName.slice(1).toLowerCase();
+}
+
 export default function AddUser({
   handleCreateManualUser,
   newUserForm,
@@ -40,11 +51,38 @@ export default function AddUser({
     setPdfImportStatus("Preparing PDF...");
     try {
       const fields = await extractUserFieldsFromPdf(file, setPdfImportStatus);
+      const emailAvailable = fields.email || newUserForm.email?.trim();
+      const firstName = getFirstName(fields.name || newUserForm.name || "");
+      let generatedEmail = false;
+      let generatedPassword = false;
+      const phone = (fields.phone || newUserForm.phone || "").replace(
+        /\D/g,
+        "",
+      );
+
+      if (!emailAvailable && firstName) {
+        fields.email = `${firstName.toLowerCase()}@growwkaro.com`;
+        generatedEmail = true;
+      }
+
+      if (!newUserForm.passwordHash?.trim() && firstName && phone.length >= 4) {
+        fields.passwordHash = `${firstName}@${phone.slice(0, 4)}`;
+        generatedPassword = true;
+      }
+
       Object.entries(fields).forEach(([name, value]) => {
         updateNewUserForm({ target: { name, value } });
       });
+      const generatedFields = [
+        generatedEmail && "email",
+        generatedPassword && "initial password",
+      ]
+        .filter(Boolean)
+        .join(" and ");
       setPdfImportStatus(
-        `Filled ${Object.keys(fields).length} fields. Check the values and enter any missing details.`,
+        `Filled ${Object.keys(fields).length} fields${
+          generatedFields ? ` and generated ${generatedFields}` : ""
+        }. Check the values and enter any missing details.`,
       );
     } catch (error) {
       setPdfImportStatus("");
@@ -93,28 +131,6 @@ export default function AddUser({
       setDeletingNomineeId(null);
     }
   };
-
-//generate email
-//  useEffect(() => {
-//   let name=newUserForm.name;
-//     if (!name || !name.trim()) {
-//       setGeneratedEmail("");
-//       return;
-//     }
-
-//     // First name nikaalein, lowercase karein, aur spaces/special chars hata kar clean karein
-//     // Common salutations / titles ko start se hataein (dot ke saath ya bina dot ke)
-//   const cleanedName = name
-//     .trim().toLowerCase()
-//     .replace(/^(mr|mrs|ms|miss|dr|prof|shri|smt|kumari|kumar|md|)\.?\s+/i, "");
-
-//   const firstName = cleanedName
-//     .split(/\s+/)[0]
-//     ?.toLowerCase()
-//     .replace(/[^a-z0-9]/g, "");
-// setGeneratedEmail(`${firstName}@growwkaro.com`);
-    
-//   }, [newUserForm.name]);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 px-4 backdrop-blur-sm">
@@ -178,8 +194,8 @@ export default function AddUser({
                 Choose or drop a bond PDF here (up to 5 pages, 15 MB).
               </p>
               <p className="mt-1 text-[11px] text-slate-500">
-                Scanned PDFs are read on this device. Password and marital status
-                are not on the bond; review all values before saving.
+                Scanned PDFs are read on this device. Review all values before
+                saving.
               </p>
               {pdfImportStatus && (
                 <p className="mt-2 text-xs text-teal-300" role="status">

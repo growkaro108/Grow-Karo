@@ -43,11 +43,14 @@ public class ApiController {
     public ResponseEntity<Map<String, Object>> getAllScheme(@RequestParam String viewType) {
         try {
             List<SchemeResponse> allScheme = adminAPIService.getAllSchemes(viewType);
-            if (allScheme == null)
+            if (allScheme == null){
+                log.error("Failed to fetch schemes for viewType: {}", viewType);
                 return ResponseEntity.internalServerError().build();
+            }
             else
                 return ResponseEntity.ok(general.response("success", "Load successfully..", allScheme));
         } catch (Exception e) {
+            log.error("Exception while fetching schemes for viewType {}: {}", viewType, e.getMessage());
             return ResponseEntity.internalServerError().build();
         }
 

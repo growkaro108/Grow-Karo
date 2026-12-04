@@ -1,7 +1,9 @@
 const FIELD_LABELS = [
   { key: "name", pattern: /full\s*name/i },
+  { key: "fatherName", pattern: /father(?:['’]?s)?\s+name/i },
   { key: "dob", pattern: /(?:d\.?\s*o\.?\s*b\.?|date\s+of\s+birth)/i },
   { key: "address", pattern: /\baddress\b/i },
+  { key: "maritalStatus", pattern: /\bmarital\s+status\b/i },
   { key: "nomineeName", pattern: /nominee\s+name/i },
   {
     key: "nomineeAadhaar",
@@ -15,7 +17,8 @@ const FIELD_LABELS = [
   { key: "email", pattern: /\be[\s-]?mail\b/i },
   {
     key: "phone",
-    pattern: /\b(?:mob(?:ile)?\.?\s*(?:no\.?|number)|phone(?:\s+no\.?)?)\b/i,
+    pattern:
+      /\b(?:mob(?:ile)?|phone)(?:\s*(?:no|number))?\.?\s*[:\-–—]?\s*(\+?\d[\d\s-]{8,14}\d)\b/i,
   },
   {
     key: "aadharNo",
@@ -33,10 +36,14 @@ function extractLabeledValues(text) {
   const matches = [];
 
   FIELD_LABELS.forEach(({ key, pattern }) => {
-    for (const match of text.matchAll(new RegExp(pattern.source, `${pattern.flags}g`))) {
+    for (const match of text.matchAll(
+      new RegExp(pattern.source, `${pattern.flags}g`),
+    )) {
       if (
         (key === "phone" || key === "aadharNo") &&
-        /nominee\s*$/i.test(text.slice(Math.max(0, match.index - 12), match.index))
+        /nominee\s*$/i.test(
+          text.slice(Math.max(0, match.index - 12), match.index),
+        )
       ) {
         continue;
       }
@@ -45,6 +52,7 @@ function extractLabeledValues(text) {
         key,
         start: match.index,
         end: match.index + match[0].length,
+        value: match[1],
       });
       break;
     }
@@ -54,10 +62,12 @@ function extractLabeledValues(text) {
   return Object.fromEntries(
     matches.map((match, index) => {
       const next = matches[index + 1];
+      const value =
+        match.value ??
+        text.slice(match.end, next?.start ?? text.length);
       return [
         match.key,
-        text
-          .slice(match.end, next?.start ?? text.length)
+        value
           .replace(/^\s*[-:–]\s*/, "")
           .trim(),
       ];
@@ -87,6 +97,35 @@ function digitsOnly(value, expectedLength) {
   return digits.length === expectedLength ? digits : "";
 }
 
+function parseMaritalStatus(text) {
+  const section = text.match(
+    /\bmarital\s+status\b([\s\S]{0,100}?)(?=\baadhaar|\bnominee\b|$)/i,
+  )?.[1];
+  if (!section) return "";
+
+  const statusMatches = [
+    ...section.matchAll(/\b(Single|Married|Widowed|Divorced)\b/gi),
+  ];
+
+  for (const match of statusMatches) {
+    const status = match[1];
+    const index = match.index;
+    const before = section.slice(Math.max(0, index - 12), index);
+    const after = section.slice(
+      index + status.length,
+      index + status.length + 12,
+    );
+    const checkedBefore = /(?:\[\s*[xX]\s*\]|[☑☒✓✔√]|\b[xX]\b)\s*$/i.test(
+      before,
+    );
+    const checkedAfter = /^\s*(?:\[\s*[xX]\s*\]|[☑☒✓✔√]|\b[xX]\b)/i.test(after);
+    const hasLaterOption = statusMatches.some((option) => option.index > index);
+    if (checkedBefore || (checkedAfter && !hasLaterOption)) return status;
+  }
+
+  return "";
+}
+
 function parseUserFields(text) {
   const normalizedText = text.replace(/\s+/g, " ").trim();
   const values = extractLabeledValues(normalizedText);
@@ -98,35 +137,40 @@ function parseUserFields(text) {
 
   assign("name", values.name);
   assign("dob", normalizeDate(values.dob ?? ""));
+  assign("maritalStatus", parseMaritalStatus(normalizedText));
   assign("address", values.address);
   assign("aadharNo", digitsOnly(values.aadharNo ?? "", 12));
-  assign("email", values.email?.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i)?.[0] ?? "");
+  assign(
+    "email",
+    values.email?.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i)?.[0] ?? "",
+  );
   assign("phone", digitsOnly(values.phone ?? "", 10));
   assign("nominee.name", values.nomineeName);
   assign("nominee.aadharNo", digitsOnly(values.nomineeAadhaar ?? "", 12));
   assign("nominee.mobileNo", digitsOnly(values.nomineePhone ?? "", 10));
+  assign("guardian.name", values.fatherName);
+  if (values.fatherName) fields["guardian.relation"] = "Father";
 
   const relation = values.relation?.match(
     /\b(Father|Mother|Husband|Wife|Brother|Sister|Son|Daughter|Uncle)\b/i,
   )?.[0];
   assign(
     "nominee.relation",
-    relation
-      ? relation[0].toUpperCase() + relation.slice(1).toLowerCase()
-      : "",
+    relation ? relation[0].toUpperCase() + relation.slice(1).toLowerCase() : "",
   );
-  assign("accountHolderName", values.accountHolderName);
-
   const accountNumber = values.accountNumber?.match(/\b\d{9,18}\b/)?.[0];
-  assign("accountNumber", accountNumber);
-
   const ifscValue = values.ifsc ?? "";
   const ifscCode =
     ifscValue.match(/\b[A-Z]{4}0[A-Z0-9]{6}\b/i)?.[0]?.toUpperCase() ?? "";
-  assign("ifscCode", ifscCode);
-
   const bankName = ifscValue.match(/\(([^)]+)\)/)?.[1]?.trim();
-  assign("bankName", bankName);
+  const accountHolderName = values.accountHolderName;
+
+  if (accountNumber && ifscCode && bankName && accountHolderName) {
+    assign("accountNumber", accountNumber);
+    assign("ifscCode", ifscCode);
+    assign("bankName", bankName);
+    assign("accountHolderName", accountHolderName);
+  }
 
   return fields;
 }
