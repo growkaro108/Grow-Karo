@@ -1864,7 +1864,9 @@ public class AdminAPIService {
         }
     }
 
-    public PagedResponse<AdminUser> getAllUsers(String query, Pageable pageable) {
+    @Transactional(readOnly = true)
+    @Cacheable(value = "adminUsersReport", key = "T(java.util.Objects).toString(#query, '') + ':' + #pageable.pageNumber + ':' + #pageable.pageSize + ':' + #pageable.sort", condition = "'report'.equalsIgnoreCase(#type)", sync = true) // Cache only for report type
+    public PagedResponse<AdminUser> getAllUsers(String query, Pageable pageable, String type) {
         try {
             var normalizedQuery = query == null ? "" : query.trim();
             var users = normalizedQuery.isEmpty()

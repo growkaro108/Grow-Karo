@@ -113,7 +113,7 @@ export default function Reports() {
     if (fetchPromiseRef.current) return fetchPromiseRef.current;
 
     const fetchPromise = (async () => {
-      const firstPage = await fetchAllUsersApi("", 1, PAGE_SIZE);
+      const firstPage = await fetchAllUsersApi("", 1, PAGE_SIZE,"report");
       if (
         firstPage?.status !== "success" ||
         !Array.isArray(firstPage.data?.content)
@@ -161,7 +161,7 @@ export default function Reports() {
             { length: lastPageInBatch - firstPageInBatch + 1 },
             (_, index) => {
               const pageNumber = firstPageInBatch + index;
-              return fetchAllUsersApi("", pageNumber, PAGE_SIZE).then(
+              return fetchAllUsersApi("", pageNumber, PAGE_SIZE,"report").then(
                 (response) => ({
                   pageNumber,
                   records: validateReportPage(

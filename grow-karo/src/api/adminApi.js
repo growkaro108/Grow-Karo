@@ -210,9 +210,12 @@ export async function triggerEssentialNotification(payload) {
   });
 }
 
-export async function fetchAllUsersApi(query, page, size) {
+export async function fetchAllUsersApi(query, page, size,type) {
+  if (!type) {
+    type = "general"; // Default to "general" if type is not provided
+  } 
   return await apiRequest(
-    `${END_POINT}user/all?page=${page}&size=${size}&query=${query}`,
+    `${END_POINT}user/all?page=${page}&size=${size}&query=${query}&type=${type}`,
   );
 }
 

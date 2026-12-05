@@ -446,13 +446,14 @@ public class AdminAPIController {
 
     @GetMapping("/user/all")
     public ResponseEntity<Map<String, Object>> getAllUser(@RequestParam(defaultValue = "1") int page,
-            @RequestParam(defaultValue = "20") int size, @RequestParam(defaultValue = "") String query) {
+            @RequestParam(defaultValue = "20") int size, @RequestParam(defaultValue = "") String query,
+            @RequestParam(defaultValue = "general") String type) {
         int safePage = Math.min(Math.max(page, 1), 500);
         int safeSize = Math.min(Math.max(size, 1), 1000);
         Pageable pageable = PageRequest.of(safePage - 1, safeSize,
                 Sort.by(Sort.Direction.DESC, "updatedAt").and(Sort.by(Sort.Direction.DESC, "id")));
         try {
-            PagedResponse<AdminUser> users = adminAPIService.getAllUsers(query, pageable);
+            PagedResponse<AdminUser> users = adminAPIService.getAllUsers(query, pageable, type);
             if (users == null) {
                 return ResponseEntity.ok(general.response("error", "No users found", null));
             }

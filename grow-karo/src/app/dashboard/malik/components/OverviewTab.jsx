@@ -298,29 +298,45 @@ export default function OverviewTab() {
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         {/* Doughnut: AUM by scheme */}
         <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
-          <div className="mb-4">
-            <h3 className="font-display text-sm font-semibold text-slate-200">Investment by Scheme</h3>
-            <p className="text-xs text-slate-500 font-body mt-0.5">AUM distribution across active plans</p>
-          </div>
-          {schemeAUM.length === 0
-            ? <div className="flex h-48 items-center justify-center text-xs text-slate-600">No approved investments yet</div>
-            : (
-              <div className="flex items-center gap-6">
-                <div className="h-48 w-48 shrink-0">
-                  <Doughnut data={doughnutData} options={doughnutOptions} />
-                </div>
-                <ul className="space-y-2 text-xs">
-                  {schemeAUM.map((s, i) => (
-                    <li key={s.schemeName} className="flex items-center gap-2">
-                      <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: SCHEME_PALETTE[i % SCHEME_PALETTE.length] }} />
-                      <span className="text-slate-400 truncate max-w-30">{s.schemeName}</span>
-                      <span className="ml-auto font-mono text-slate-300">{currency(Number(s.aum))}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-        </div>
+  <div className="mb-4">
+    <h3 className="font-display text-sm font-semibold text-slate-200">Investment by Scheme</h3>
+    <p className="text-xs text-slate-500 font-body mt-0.5">AUM distribution across active plans</p>
+  </div>
+
+  {schemeAUM.length === 0 ? (
+    <div className="flex h-48 items-center justify-center text-xs text-slate-600">
+      No approved investments yet
+    </div>
+  ) : (
+    <div className="flex flex-col items-center gap-8">
+      {/* Chart centered */}
+      <div className="mx-auto h-64 w-64 shrink-0">
+        <Doughnut data={doughnutData} options={doughnutOptions} />
+      </div>
+
+      {/* Legend below, full width */}
+      <ul className="grid w-full grid-cols-1 gap-x-10 gap-y-2.5 text-xs sm:grid-cols-2 xl:grid-cols-3">
+        {schemeAUM.map((s, i) => (
+          <li
+            key={s.schemeName}
+            className="flex min-w-0 items-center gap-2 border-b border-slate-800/60 pb-1.5"
+          >
+            <span
+              className="h-2.5 w-2.5 shrink-0 rounded-full"
+              style={{ backgroundColor: SCHEME_PALETTE[i % SCHEME_PALETTE.length] }}
+            />
+            <span className="min-w-0 flex-1 truncate text-slate-400" title={s.schemeName}>
+              {s.schemeName}
+            </span>
+            <span className="shrink-0 font-mono text-slate-300">
+              {currency(Number(s.aum))}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )}
+</div>
 
         {/* Bar: transaction status breakdown */}
         <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5">

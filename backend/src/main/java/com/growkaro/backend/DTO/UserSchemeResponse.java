@@ -13,6 +13,7 @@ import com.growkaro.backend.entity.UserScheme;
 public record UserSchemeResponse(
                 String userSchemeId,
                 String schemeName,
+                String category,
                 String schemeDetails,
                 Integer tenure,
                 Double profitPercentage,
@@ -96,6 +97,7 @@ public record UserSchemeResponse(
                 return new UserSchemeResponse(
                                 us.getUserSchemeId(),
                                 s.getSchemeName(),
+                                s.getSchemeCategory(),
                                 s.getSchemeDetails(),
                                 tenure,
                                 profitPercentage,
