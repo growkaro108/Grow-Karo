@@ -97,7 +97,7 @@ public record UserSchemeResponse(
                 return new UserSchemeResponse(
                                 us.getUserSchemeId(),
                                 s.getSchemeName(),
-                                s.getSchemeCategory(),
+                                s.getSchemeCategory().toUpperCase(),
                                 s.getSchemeDetails(),
                                 tenure,
                                 profitPercentage,

@@ -1,6 +1,6 @@
 import { ArrowDownRight, ArrowUpRight } from "lucide-react";
 
-export const PAGE_SIZE = 20;
+export const PAGE_SIZE = 50;
 export const MAX_REPORT_USERS = 2000;
 export const ACCOUNT_FILTERS = ["All", "Active", "Inactive"];
 export const ROWS_PER_PAGE_OPTIONS = [10, 25, 50, 100];
@@ -72,6 +72,7 @@ export function normalizeUser(user) {
       returns,
       enrolledOn: enrollment.enrollmentDate || enrollment.requestDate || "",
       maturityDate: enrollment.maturityDate || "-",
+      category: enrollment.category || "",
       status: rawStatus,
       isWithdrawn,
       withdrawnAmount,

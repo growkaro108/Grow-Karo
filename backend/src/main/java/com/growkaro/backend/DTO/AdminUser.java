@@ -41,10 +41,16 @@ public record AdminUser(
                                 totalRedeemed = totalRedeemed.add(redeemed);
                         }
                 }
-
+                String customerCode = null;
+                int customerId = user.hashCode(); // customerId is not stored in DB, so we generate it from hashcode
+                if (customerId < 0) {
+                        customerCode = (customerId * -1) + "";
+                } else {
+                        customerCode = customerId + "";
+                }
                 return new AdminUser(
                                 user.getId(),
-                                user.hashCode() + "", // customerId is not stored in DB, so we generate it from hashcode
+                                customerCode, 
                                 user.getName(),
                                 user.getAadharNo(),
                                 user.getAddress(),

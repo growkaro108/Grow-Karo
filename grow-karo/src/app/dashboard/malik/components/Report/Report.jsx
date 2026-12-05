@@ -89,8 +89,9 @@ function validateReportPage(
 /* ------------------------------------------------------------------ */
 
 export default function Reports() {
-  const [view, setView] = useState("all"); // "all" | "scheme"
+  const [view, setView] = useState("all"); // "all" | "scheme" | "scheme-category"
   const [selectedScheme, setSelectedScheme] = useState("");
+  const [selectedSchemeCategory, setSelectedSchemeCategory] = useState("");
   const [query, setQuery] = useState("");
   const [accountFilter, setAccountFilter] = useState("All");
   const [expandedId, setExpandedId] = useState(null);
@@ -283,6 +284,23 @@ export default function Reports() {
     );
   }, [users]);
 
+  const schemeCategory = useMemo(() => {
+    const names = new Set();
+    users.forEach((u) =>
+      u?.schemes.forEach((s) => {
+        if (s.category) names.add(s.category);
+      }),
+    );
+    return Array.from(names, (name) => ({ name })).sort((a, b) =>
+      a.name.localeCompare(b.name),
+    );
+  }, [users]);
+
+  const activeSchemeCategory =
+    view === "scheme-category"
+      ? selectedSchemeCategory || schemeCategory[0]?.name || ""
+      : "";
+
   const activeScheme =
     view === "scheme"
       ? selectedScheme || (schemeOptions.length > 0 ? schemeOptions[0].name : "")
@@ -301,6 +319,12 @@ export default function Reports() {
   const changeScheme = (nextScheme) => {
     if (nextScheme === selectedScheme) return;
     setSelectedScheme(nextScheme);
+    setExpandedId(null);
+    setPage(1);
+  };
+  const changeSchemeCategory = (nextSchemeCategory) => {
+    if (nextSchemeCategory === selectedSchemeCategory) return;
+    setSelectedSchemeCategory(nextSchemeCategory);
     setExpandedId(null);
     setPage(1);
   };
@@ -332,7 +356,46 @@ export default function Reports() {
             ? (u?.schemes || []).some((s) => s.name === activeScheme)
             : true;
         }
+        if (view === "scheme-category") {
+          return (
+            Boolean(activeSchemeCategory) &&
+            (u?.schemes || []).some((s) => s.category === activeSchemeCategory)
+          );
+        }
         return true;
+      })
+      .map((u) => {
+        if (view !== "scheme-category") return u;
+
+        const schemes = u.schemes.filter(
+          (scheme) => scheme.category === activeSchemeCategory,
+        );
+        const totalInvested = schemes.reduce(
+          (sum, scheme) => sum + scheme.investedAmount,
+          0,
+        );
+        const totalWithdrawnPrincipal = schemes.reduce(
+          (sum, scheme) => sum + scheme.withdrawnPrincipal,
+          0,
+        );
+        const totalWithdrawn = schemes.reduce(
+          (sum, scheme) => sum + scheme.withdrawnAmount,
+          0,
+        );
+
+        return {
+          ...u,
+          schemes,
+          totalInvested,
+          totalWithdrawnPrincipal,
+          currentPrincipal: Math.max(0, totalInvested - totalWithdrawnPrincipal),
+          totalWithdrawn,
+          companyPaid: totalWithdrawn,
+          currentValue: schemes.reduce(
+            (sum, scheme) => sum + scheme.currentValue,
+            0,
+          ),
+        };
       })
       .filter((u) => {
         const matchesQuery =
@@ -346,7 +409,7 @@ export default function Reports() {
           accountFilter === "All" || u.status === accountFilter;
         return matchesQuery && matchesAccount;
       });
-  }, [users, query, accountFilter, view, activeScheme]);
+  }, [users, query, accountFilter, view, activeScheme, activeSchemeCategory]);
 
   const schemeEntryFor = useCallback(
     (u) => (u?.schemes || []).find((s) => s.name === activeScheme),
@@ -371,7 +434,6 @@ export default function Reports() {
       const companyPaid = entries
         .filter((e) => e.status === "withdrawn" || e.status === "settled")
         .reduce((sum, e) => sum + (e.maturityAmount || 0), 0);
-
       return {
         primaryLabel: "Investors in scheme",
         primaryValue: filteredUsers.length,
@@ -504,7 +566,11 @@ export default function Reports() {
       });
     }
     return exportUsers.flatMap((u) => {
-      const schemes = u.schemes.length > 0 ? u.schemes : [null];
+      const matchingSchemes =
+        view === "scheme-category"
+          ? u.schemes.filter((s) => s.category === activeSchemeCategory)
+          : u.schemes;
+      const schemes = matchingSchemes.length > 0 ? matchingSchemes : [null];
       return schemes.map((s) => ({
         "Investor ID": u.id,
         "Customer ID": u.customerId,
@@ -616,8 +682,11 @@ export default function Reports() {
   const exportDisabled =
     exporting !== null ||
     filteredUsers.length === 0 ||
-    (view === "scheme" && !activeScheme);
+    (view === "scheme" && !activeScheme) ||
+    (view === "scheme-category" && !activeSchemeCategory);
   const schemeReady = view === "scheme" && Boolean(activeScheme);
+  const schemeCategoryReady =
+    view === "scheme-category" && Boolean(activeSchemeCategory);
 
   return (
     <div className="relative isolate -m-4 min-h-full overflow-hidden bg-slate-950 text-slate-200">
@@ -645,7 +714,10 @@ export default function Reports() {
           onViewChange={changeView}
           selectedScheme={activeScheme}
           onSchemeChange={changeScheme}
+          onSchemeCategoryChange={changeSchemeCategory}
           schemeOptions={schemeOptions}
+          schemeCategory={schemeCategory}
+          selectedSchemeCategory={activeSchemeCategory}
           refreshing={refreshing}
           onRefresh={loadUsers}
           exportScope={exportScope}
@@ -779,7 +851,7 @@ export default function Reports() {
             )}
 
             {/* ---------------- ALL USERS ---------------- */}
-            {view === "all" && (
+            {(view === "all" || schemeCategoryReady) && (
               <>
                 <div className="mt-5 hidden overflow-hidden rounded-2xl border border-white/10 bg-slate-900/40 backdrop-blur sm:block">
                   <div className="overflow-x-auto">
@@ -1073,7 +1145,7 @@ export default function Reports() {
             )}
 
             {/* Load more + footer */}
-            {(view === "all" || schemeReady) && (
+            {(view === "all" || schemeReady || schemeCategoryReady) && (
               <div className="mt-5 flex flex-col items-center gap-3">
                 {filteredUsers.length > 0 && (
                   <div className="flex w-full flex-col items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 backdrop-blur sm:flex-row sm:justify-between">
@@ -1163,7 +1235,11 @@ export default function Reports() {
                 )}
                 <p className="text-center text-xs text-slate-600">
                   {filteredUsers.length} matching of {users.length} investors
-                  {schemeReady ? ` · enrolled in ${selectedScheme}` : ""} ·
+                  {schemeReady
+                    ? ` · enrolled in ${activeScheme}`
+                    : schemeCategoryReady
+                      ? ` · category ${activeSchemeCategory}`
+                      : ""} ·
                   export will include{" "}
                   <span className="text-slate-400">
                     {exportUsers.length} investor

@@ -225,7 +225,7 @@ public class AdminAPIService {
             return true;
         } catch (Exception e) {
             log.error("error in creating scheme because of {}", e.getMessage(), e);
-            System.out.println("error in creating scheme because of " + e.getMessage());
+            // System.out.println("error in creating scheme because of " + e.getMessage());
             return false;
         }
     }

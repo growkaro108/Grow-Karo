@@ -173,7 +173,7 @@ export default function ProfitDuePanel({ onTotalChange }) {
             <table className="w-full border-collapse text-left">
               <thead>
                 <tr className="border-b border-slate-800 bg-slate-800/40 text-xs font-semibold uppercase text-slate-400">
-                  <th className="px-4 py-3.5">Pension User</th>
+                  <th className="px-4 py-3.5">Profit User</th>
                   <th className="px-4 py-3.5">Required Scheme</th>
                   <th className="px-4 py-3.5">Bond Number</th>
                   <th className="px-4 py-3.5">Payment Date</th>
