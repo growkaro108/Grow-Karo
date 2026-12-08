@@ -47,6 +47,7 @@ public class EmployeeService {
     }
 
     @Transactional
+    @CacheEvict(value = "verificationTaskOptions", allEntries = true)
     public EmployeeProfile create(EmployeeRequest request) {
         validate(request, true);
         String email = normalizeEmail(request.email());
@@ -69,6 +70,7 @@ public class EmployeeService {
     }
 
     @Transactional
+    @CacheEvict(value = "verificationTaskOptions", allEntries = true)
     public EmployeeProfile update(String id, EmployeeRequest request) {
         validate(request, false);
         Employee employee = employeeRepository.findById(id)

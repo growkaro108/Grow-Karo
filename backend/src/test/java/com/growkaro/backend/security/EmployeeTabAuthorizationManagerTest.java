@@ -42,6 +42,18 @@ class EmployeeTabAuthorizationManagerTest {
         assertFalse(authorizationManager.isAllowed(employeeAuthentication(), "/api/admin/unmapped"));
     }
 
+    @Test
+    void checksTheTasksPermissionForTaskEndpoints() {
+        var authentication = employeeAuthentication();
+        when(employeeService.hasTabAccess("employee-id", "tasks")).thenReturn(true);
+
+        assertTrue(authorizationManager.isAllowed(authentication, "/api/admin/tasks"));
+        verify(employeeService).hasTabAccess("employee-id", "tasks");
+
+        when(employeeService.hasTabAccess("employee-id", "tasks")).thenReturn(false);
+        assertFalse(authorizationManager.isAllowed(authentication, "/api/admin/tasks/task-id/records"));
+    }
+
     private UsernamePasswordAuthenticationToken employeeAuthentication() {
         UserPrincipal principal = new UserPrincipal(
                 "employee-id",

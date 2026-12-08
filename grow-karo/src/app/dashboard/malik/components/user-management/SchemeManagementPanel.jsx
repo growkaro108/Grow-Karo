@@ -548,7 +548,7 @@ export default function SchemeManagementPanel({
                         : undefined
                     }
                     step={
-                      selectedScheme?.planType === "PENSION" ? "0.01" : "1000"
+                      selectedScheme?.planType === "PENSION" ? "0.01" : "1"
                     }
                     value={form.paidAmount}
                     placeholder={

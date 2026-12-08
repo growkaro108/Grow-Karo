@@ -39,6 +39,7 @@ public class EmployeeTabAuthorizationManager {
     }
 
     private String tabForPath(String path) {
+        if (path.matches("^/api/admin/tasks(/.*)?$")) return "tasks";
         if (path.matches("^/api/admin/(activity-types|activity-logs)(/.*)?$")) return "activity";
         if (path.matches("^/api/admin/(maturity)(/.*)?$")) return "maturity";
         if (path.matches("^/api/admin/(transactions|withdrawals)(/.*)?$")) return "withdrawals";

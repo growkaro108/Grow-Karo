@@ -158,7 +158,12 @@ public class UserSchemePayoutProcessor {
                 - general.getCurrentDate().toEpochDay();
 
         emailService.sendSchemeMaturityEmailtoUser(userScheme);
-        emailService.sendSchemeMaturityEmailtoAdmin(userScheme, adminEmail);
+        if (adminEmail == null || adminEmail.isBlank()) {
+            log.warn("Skipping admin maturity email for userScheme id={} because ADMIN_EMAIL is not configured",
+                    userScheme.getUserSchemeId());
+        } else {
+            emailService.sendSchemeMaturityEmailtoAdmin(userScheme, adminEmail);
+        }
         crucialNotificationService.sendSchemeMaturityNotification(userScheme);
 
         userScheme.setMaturityNotificationSent(true);

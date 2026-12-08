@@ -67,7 +67,7 @@ public class Notification {
     }
 
     public enum ReceiverType {
-        Remitter, User, Admin
+        Remitter, User, Admin, Employee
     }
 
     public enum ActionType {
@@ -96,6 +96,8 @@ public class Notification {
         SYSTEM_ALERT,
         ISSUE_REPLIED,
         ISSUE_RESOLVED,
+        TASK_FLAGGED,
+        TASK_RESOLVED,
         INFO
     }
 

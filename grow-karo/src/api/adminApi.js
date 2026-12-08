@@ -3,6 +3,73 @@ import { apiRequest } from "./apiClient";
 
 const END_POINT = "/admin/";
 
+export async function fetchVerificationTasks() {
+  return apiRequest(`${END_POINT}tasks`);
+}
+
+export async function fetchVerificationTaskOptions() {
+  return apiRequest(`${END_POINT}tasks/options`);
+}
+
+export async function createVerificationTask(payload) {
+  return apiRequest(`${END_POINT}tasks`, {
+    method: "POST",
+    body: payload,
+  });
+}
+
+export async function fetchVerificationTaskRecords(taskId, {
+  page = 0,
+  size = 50,
+  search = "",
+  state = "",
+} = {}) {
+  const query = new URLSearchParams({
+    page: String(page),
+    size: String(size),
+    search,
+  });
+  if (state) query.set("state", state);
+  return apiRequest(
+    `${END_POINT}tasks/${encodeURIComponent(taskId)}/records?${query.toString()}`,
+  );
+}
+
+export async function verifyVerificationTaskRecord(taskId, recordId) {
+  return apiRequest(
+    `${END_POINT}tasks/${encodeURIComponent(taskId)}/records/${encodeURIComponent(recordId)}/verify`,
+    { method: "POST" },
+  );
+}
+
+export async function flagVerificationTaskRecord(taskId, recordId, payload, proof) {
+  const body = new FormData();
+  body.append("payload", new Blob([JSON.stringify(payload)], { type: "application/json" }));
+  if (proof) body.append("proof", proof);
+  return apiRequest(
+    `${END_POINT}tasks/${encodeURIComponent(taskId)}/records/${encodeURIComponent(recordId)}/flag`,
+    { method: "POST", body },
+  );
+}
+
+export async function resolveVerificationTaskRecord(taskId, recordId, payload) {
+  return apiRequest(
+    `${END_POINT}tasks/${encodeURIComponent(taskId)}/records/${encodeURIComponent(recordId)}/resolve`,
+    { method: "POST", body: payload },
+  );
+}
+
+export async function fetchVerificationTaskNotifications() {
+  return apiRequest(`${END_POINT}tasks/notifications`);
+}
+
+export async function markVerificationTaskNotificationRead(notificationId) {
+  return apiRequest(
+    `${END_POINT}tasks/notifications/${encodeURIComponent(notificationId)}/read`,
+    { method: "POST" },
+  );
+}
+
 export async function getEmployeesApi() {
   return apiRequest(`${END_POINT}employees`);
 }

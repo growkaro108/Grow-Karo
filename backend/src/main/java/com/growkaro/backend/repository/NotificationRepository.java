@@ -2,6 +2,7 @@ package com.growkaro.backend.repository;
 
 import com.growkaro.backend.entity.Notification;
 import com.growkaro.backend.entity.Notification.ReceiverType;
+import com.growkaro.backend.entity.Notification.ActionType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -22,6 +23,9 @@ public interface NotificationRepository extends JpaRepository<Notification, Stri
     Page<Notification> findByReceiverIdAndReceiverType(String receiverId, ReceiverType receiverType, Pageable pageable);
 
     Page<Notification> findByReceiverIdAndReceiverTypeAndRead(String receiverId, ReceiverType receiverType, boolean read, Pageable pageable);
+
+    Page<Notification> findByReceiverIdAndReceiverTypeAndActionTypeIn(
+            String receiverId, ReceiverType receiverType, List<ActionType> actionTypes, Pageable pageable);
 
     // ── Fetch for all Admins ───────────────────────────────────────────────────
     Page<Notification> findByReceiverType(ReceiverType receiverType, Pageable pageable);

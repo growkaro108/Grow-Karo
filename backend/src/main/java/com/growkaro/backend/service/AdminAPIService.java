@@ -210,6 +210,8 @@ public class AdminAPIService {
     @Caching(evict = {
             @CacheEvict(value = "allSchemes", allEntries = true),
             @CacheEvict(value = "schemeAudit", allEntries = true),
+            @CacheEvict(cacheNames = "verificationTaskOptions", allEntries = true),
+            @CacheEvict(value = "schemeUpdateHistory", allEntries = true)
     })
     public boolean createScheme(ReceiveSchemeData schemeData) {
         if (!general.isValidSchemeData(schemeData)) {
@@ -259,6 +261,7 @@ public class AdminAPIService {
     @Caching(evict = {
             @CacheEvict(cacheNames = "allSchemes", allEntries = true),
             @CacheEvict(cacheNames = "schemeAudit", allEntries = true),
+            @CacheEvict(cacheNames = "verificationTaskOptions", allEntries = true),
             @CacheEvict(cacheNames = "schemeUpdateHistory", key = "#id", condition = "#id != null && !#id.isBlank()")
     })
     public List<SchemeResponse> updateScheme(String id, ReceiveSchemeData receiveData) {
@@ -346,7 +349,10 @@ public class AdminAPIService {
         }
     }
 
-    @CacheEvict(value = "allSchemes", allEntries = true)
+    @Caching(evict = {
+            @CacheEvict(value = "allSchemes", allEntries = true),
+            @CacheEvict(value = "verificationTaskOptions", allEntries = true)
+    })
     public boolean removeScheme(String id) {
         try {
             schemeRepository.deleteById(id);
@@ -751,7 +757,7 @@ public class AdminAPIService {
                     return general.response("error", "Invalid daily deposit ledger", null);
                 }
                 replaceDailyDepositLedger(userScheme, request.dailyDepositLedger());
-                userScheme.setPaidAmount(totalDailyDeposit(request.dailyDepositLedger()));
+                userScheme.setPaidAmount(totalAcceptedDailyDeposit(userScheme.getDailyDepositLedger()));
             }
             userSchemeRepository.saveAndFlush(userScheme);
             return general.response("success", "Profit and redemption ledger updated", null);
@@ -1121,6 +1127,9 @@ public class AdminAPIService {
             if (deposit == null || deposit.depositDate() == null || deposit.depositAmount() == null
                     || deposit.depositAmount().compareTo(scheme.getMinimumAmount()) < 0
                     || deposit.depositAmount().compareTo(DailyDeposit.MAX_PER_DAY) > 0
+                    || (deposit.paymentMode() != null && deposit.paymentMode().length() > 30)
+                    || (deposit.transactionReference() != null && deposit.transactionReference().length() > 100)
+                    || (deposit.proofUrl() != null && deposit.proofUrl().length() > 500)
                     || (startDate != null && deposit.depositDate().isBefore(startDate))
                     || (maturityDate != null && !deposit.depositDate().isBefore(maturityDate))) {
                 return false;
@@ -1142,11 +1151,44 @@ public class AdminAPIService {
     }
 
     private void replaceDailyDepositLedger(UserScheme userScheme, List<DailyDepositRequest> deposits) {
+        Map<String, DailyDeposit> existingDeposits = userScheme.getDailyDepositLedger().stream()
+                .collect(Collectors.toMap(DailyDeposit::getDepositId, deposit -> deposit));
+        Set<String> rejectedDepositIds = existingDeposits.values().stream()
+                .filter(deposit -> !deposit.isAccepted())
+                .map(DailyDeposit::getDepositId)
+                .collect(Collectors.toSet());
+        Set<String> requestedDepositIds = deposits.stream()
+                .map(DailyDepositRequest::depositId)
+                .filter(id -> id != null && !id.isBlank())
+                .collect(Collectors.toSet());
+        if (!requestedDepositIds.containsAll(rejectedDepositIds)) {
+            throw new IllegalArgumentException("Rejected deposit entries cannot be removed from the ledger.");
+        }
         userScheme.getDailyDepositLedger().clear();
         for (DailyDepositRequest request : deposits) {
+            DailyDeposit existing = request.depositId() == null ? null : existingDeposits.get(request.depositId());
+            String depositId = existing == null ? null : existing.getDepositId();
+            String paymentMode = request.paymentMode() == null && existing != null
+                    ? existing.getPaymentMode()
+                    : request.paymentMode();
+            String transactionReference = request.transactionReference() == null && existing != null
+                    ? existing.getTransactionReference()
+                    : request.transactionReference();
+            String proofUrl = request.proofUrl() == null && existing != null
+                    ? existing.getProofUrl()
+                    : request.proofUrl();
+            boolean accepted = existing == null || existing.isAccepted();
             userScheme.getDailyDepositLedger().add(
-                    new DailyDeposit(request.depositDate(), request.depositAmount()));
+                    new DailyDeposit(depositId, request.depositDate(), request.depositAmount(),
+                            paymentMode, transactionReference, proofUrl, accepted));
         }
+    }
+
+    private BigDecimal totalAcceptedDailyDeposit(List<DailyDeposit> deposits) {
+        return deposits.stream()
+                .filter(DailyDeposit::isAccepted)
+                .map(DailyDeposit::getDepositAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     private boolean areDailyPaymentsWithinTerm(

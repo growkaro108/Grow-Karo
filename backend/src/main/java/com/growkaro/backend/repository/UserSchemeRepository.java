@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import com.growkaro.backend.DTO.DailyDepositTaskCandidate;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -22,6 +23,47 @@ import com.growkaro.backend.enums.UserSchemeStatus;
 import jakarta.persistence.LockModeType;
 
 public interface UserSchemeRepository extends JpaRepository<UserScheme, String> {
+
+        @Query("""
+                        SELECT new com.growkaro.backend.DTO.DailyDepositTaskCandidate(
+                                us.userSchemeId, deposit.depositId, scheme)
+                        FROM UserScheme us
+                        JOIN us.dailyDepositLedger deposit
+                        JOIN us.scheme scheme
+                        WHERE scheme.schemeId = :schemeId
+                                AND LOWER(scheme.planType) = 'daily_deposit'
+                                AND deposit.accepted = true
+                                AND deposit.depositDate BETWEEN :fromDate AND :toDate
+                        """)
+        List<DailyDepositTaskCandidate> findTaskDepositsByScheme(
+                        @Param("schemeId") String schemeId,
+                        @Param("fromDate") LocalDate fromDate,
+                        @Param("toDate") LocalDate toDate);
+
+        @Query("""
+                        SELECT new com.growkaro.backend.DTO.DailyDepositTaskCandidate(
+                                us.userSchemeId, deposit.depositId, scheme)
+                        FROM UserScheme us
+                        JOIN us.dailyDepositLedger deposit
+                        JOIN us.scheme scheme
+                        WHERE scheme.schemeCategory = :category
+                                AND LOWER(scheme.planType) = 'daily_deposit'
+                                AND deposit.accepted = true
+                                AND deposit.depositDate BETWEEN :fromDate AND :toDate
+                        """)
+        List<DailyDepositTaskCandidate> findTaskDepositsByCategory(
+                        @Param("category") String category,
+                        @Param("fromDate") LocalDate fromDate,
+                        @Param("toDate") LocalDate toDate);
+
+        @Query("SELECT us FROM UserScheme us JOIN FETCH us.user u JOIN FETCH us.scheme s WHERE s.schemeId = :schemeId")
+        List<UserScheme> findTaskEnrollmentsByScheme(@Param("schemeId") String schemeId);
+
+        @Query("SELECT us FROM UserScheme us JOIN FETCH us.user u JOIN FETCH us.scheme s WHERE s.schemeCategory = :category")
+        List<UserScheme> findTaskEnrollmentsByCategory(@Param("category") String category);
+
+        @Query("SELECT us FROM UserScheme us JOIN FETCH us.user u JOIN FETCH us.scheme s WHERE us.userSchemeId IN :ids")
+        List<UserScheme> findTaskEnrollmentsByIds(@Param("ids") List<String> ids);
 
         @Query(value = """
                         SELECT us

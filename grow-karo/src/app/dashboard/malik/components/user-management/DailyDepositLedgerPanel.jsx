@@ -21,7 +21,7 @@ export default function DailyDepositLedgerPanel({
   saving = false,
 }) {
   const total = rows.reduce(
-    (sum, row) => sum + (Number(row.depositAmount) || 0),
+    (sum, row) => sum + (row.accepted === false ? 0 : Number(row.depositAmount) || 0),
     0,
   );
 

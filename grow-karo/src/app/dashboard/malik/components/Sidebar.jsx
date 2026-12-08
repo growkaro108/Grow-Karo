@@ -9,7 +9,7 @@ export default function Sidebar({
   navItems,
 }) {
   const content = (
-    <div className="flex h-screen flex-col">
+    <div className="flex h-screen flex-col md:zoom-[0.85]">
       <div className="flex items-center gap-2.5 px-5 py-6">
         <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-500/15 ring-1 ring-emerald-500/30">
           <ShieldCheck className="h-5 w-5 text-emerald-400" />
@@ -33,9 +33,9 @@ export default function Sidebar({
                 onNavigate(item.id);
                 onCloseMobile?.();
               }}
-              className={`group flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium font-body transition-colors duration-200 ${isActive
-                ? "bg-emerald-500/10 text-emerald-400 ring-1 ring-emerald-500/20"
-                : "text-slate-400 hover:bg-slate-800/60 hover:text-slate-200"
+              className={`group flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium font-body transition-all duration-400 ${isActive
+                ? "bg-emerald-500/10 text-emerald-400 ring-1 ring-emerald-500/20 scale-105"
+                : "text-slate-400 hover:bg-slate-800/60 hover:text-slate-200 hover:scale-105"
                 }`}
             >
               <span className="flex items-center gap-3">

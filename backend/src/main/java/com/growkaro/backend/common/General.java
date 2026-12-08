@@ -2,7 +2,6 @@ package com.growkaro.backend.common;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.time.DateTimeException;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -802,7 +801,7 @@ public class General {
         }
         try {
             return CustomerIdCodec.toCustomerId(id);
-        } catch (DateTimeException e) {
+        } catch (IllegalArgumentException e) {
             log.warn("Cannot derive customer ID from malformed timestamp-based user ID {}", id);
             return null;
         }

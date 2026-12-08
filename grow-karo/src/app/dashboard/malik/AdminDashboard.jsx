@@ -15,6 +15,7 @@ import {
   Timer,
   UserGroup,
   Users,
+  ClipboardList,
 } from "lucide-react";
 import {
   Chart as ChartJS,
@@ -105,6 +106,10 @@ const EmployeeManagement = dynamic(() => import("./components/Employee/Index"), 
   loading: () => <TabLoader message={"Loading employees..."} />,
   ssr: false,
 });
+const TasksTab = dynamic(() => import("./components/Tasks"), {
+  loading: () => <TabLoader message={"Loading tasks..."} />,
+  ssr: false,
+});
 const Settings = dynamic(() => import("./components/Settings"), {
   loading: () => <TabLoader message={"Loading settings..."} />,
   ssr: false,
@@ -125,6 +130,7 @@ const NAV_ITEMS = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
   { id: "activity", label: "Activity Log", icon: Activity },
   { id: "maturity", label: "Near Maturity", icon: Timer },
+  { id: "tasks", label: "Tasks", icon: ClipboardList },
   { id: "employee", label: "Employee", icon: Users },
   { id: "withdrawals", label: "Withdrawals", icon: Wallet },
   { id: "plans", label: "Schemes", icon: ScrollText },
@@ -149,7 +155,7 @@ export default function AdminPanel() {
     [allowedTabs, isEmployee],
   );
   const initialTab = navItems[0]?.id ?? "overview";
-  const [requestedTab, setRequestedTab] = useState(() => isEmployee ? initialTab : "reports");
+  const [requestedTab, setRequestedTab] = useState(() => isEmployee ? initialTab : "tasks");
   const activeTab = isEmployee && !navItems.some((item) => item.id === requestedTab)
     ? initialTab
     : requestedTab;
@@ -218,6 +224,7 @@ export default function AdminPanel() {
     maturity: "Maturing Schemes",
     settings: "Admin Settings",
     employee: "Employee Management",
+    tasks: "Task Management",
     SchemeAuditHistory: "Scheme Audit History",
   };
 
@@ -250,6 +257,7 @@ export default function AdminPanel() {
               {activeTab === "activity" && <ActivityTab />}
               {activeTab === "maturity" && <MaturingSchemesPanel />}
               {activeTab === "employee" && !isEmployee && <EmployeeManagement />}
+              {activeTab === "tasks" && <TasksTab isEmployee={isEmployee} />}
 
               {activeTab === "withdrawals" && (
                 <WithdrawalsTab

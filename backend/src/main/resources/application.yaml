@@ -104,7 +104,7 @@ frontend:
   # url: ${FRONTEND_URL:https://deer-queen-antiques-luther.trycloudflare.com}
 
 admin:
-  email: ${ADMIN_EMAIL}
+  email: ${ADMIN_EMAIL:}
 
 logging:
   level:

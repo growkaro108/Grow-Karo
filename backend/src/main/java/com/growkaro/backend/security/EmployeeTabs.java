@@ -18,6 +18,7 @@ public final class EmployeeTabs {
         TAB_LABELS.put("remitter", "Remitters");
         TAB_LABELS.put("user", "User Management");
         TAB_LABELS.put("issues", "User Issues");
+        TAB_LABELS.put("tasks", "Tasks");
         TAB_LABELS.put("reports", "Reports");
         TAB_LABELS.put("settings", "Settings");
     }

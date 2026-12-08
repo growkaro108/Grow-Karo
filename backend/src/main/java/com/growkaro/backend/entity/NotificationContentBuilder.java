@@ -123,6 +123,7 @@ public class NotificationContentBuilder {
                 case ISSUE_RESOLVED -> "Issue resolved";
                 default -> "Remitter Alert";
             };
+            case Employee -> "Task update";
         };
     }
 
@@ -262,6 +263,7 @@ public class NotificationContentBuilder {
                     "Remitter alert: %s (Amount: ₹%s, Txn: %s)."
                             .formatted(action.name().toLowerCase().replace('_', ' '), amount, txnId);
             };
+            case Employee -> "You have a task update.";
         };
     }
 
