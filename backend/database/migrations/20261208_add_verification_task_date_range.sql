@@ -74,3 +74,24 @@ CHECK (action_type IN (
         'TASK_RESOLVED',
         'INFO'
 ));
+
+ALTER TABLE notifications
+DROP CONSTRAINT IF EXISTS notifications_receiver_type_check;
+
+ALTER TABLE notifications
+ADD CONSTRAINT notifications_receiver_type_check
+CHECK (receiver_type IN (
+    'Remitter', 'User', 'Admin', 'Employee'
+));
+
+ALTER TABLE notifications_aud
+DROP CONSTRAINT IF EXISTS notifications_aud_receiver_type_check;
+
+ALTER TABLE notifications_aud
+ADD CONSTRAINT notifications_aud_receiver_type_check
+CHECK (receiver_type IN (
+    'Remitter', 'User', 'Admin', 'Employee'
+));
+
+UPDATE public.schemes
+SET scheme_category = UPPER(scheme_category);

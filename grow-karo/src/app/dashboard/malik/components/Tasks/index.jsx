@@ -222,7 +222,12 @@ export default function TasksTab({ isEmployee = false }) {
             setRecordPage(lastPage);
             return;
           }
-          setRecords(result);
+          //check if result is different from current records, if yes then setRecords else do nothing
+          if (JSON.stringify(result) !== JSON.stringify(records)) {
+          //  console.log("Updating records state with new data.");
+           setRecords(result);
+          }
+          
         } catch (loadError) {
           if (active)
             setError(loadError.message || "Could not load this task's records.");
@@ -331,6 +336,7 @@ export default function TasksTab({ isEmployee = false }) {
             : "Flagged record resolved.",
         );
       }
+      setTimeout(() => setSuccess(""), 3000);
       setDialog(null);
       await refreshSelected();
     } catch (saveError) {

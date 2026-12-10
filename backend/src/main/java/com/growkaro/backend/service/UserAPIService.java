@@ -27,7 +27,6 @@ import com.growkaro.backend.DRO.RaiseIssue;
 import com.growkaro.backend.DRO.UserRegister;
 import com.growkaro.backend.DRO.WithdrawAmount;
 import com.growkaro.backend.DTO.IssueResponse;
-import com.growkaro.backend.DTO.NearMaturityUserSchemeResponse;
 import com.growkaro.backend.DTO.NomineeResponse;
 import com.growkaro.backend.DTO.NotificationView;
 import com.growkaro.backend.DTO.PagedResponse;
@@ -141,11 +140,12 @@ public class UserAPIService {
             // pageable.getPageSize());
             // User u =userRepository.findByEmail("wv9304@gmail.com").orElse(null);
             // return u != null ? u.hashCode() : "User not found";
-            taskScheduler.notifyForSchemeMatured();
-            return "Test API executed successfully";
+            // taskScheduler.notifyForSchemeMatured();
+            return general.getDistinctSchemeCategories();
+            // return "Test API executed successfully";
             // return Math.floorDiv(var, 30);
         } catch (Exception e) {
-            log.error("Failed to set user status active", e);
+            log.error("Failed to set user status active", e.getLocalizedMessage());
             return e.getMessage();
         }
     }

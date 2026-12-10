@@ -38,10 +38,6 @@ import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.rendering.ImageType;
 import org.apache.pdfbox.rendering.PDFRenderer;
-
-import org.hibernate.envers.AuditReader;
-import org.hibernate.envers.AuditReaderFactory;
-import org.hibernate.envers.query.AuditEntity;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.cache.annotation.Caching;
@@ -211,7 +207,8 @@ public class AdminAPIService {
             @CacheEvict(value = "allSchemes", allEntries = true),
             @CacheEvict(value = "schemeAudit", allEntries = true),
             @CacheEvict(cacheNames = "verificationTaskOptions", allEntries = true),
-            @CacheEvict(value = "schemeUpdateHistory", allEntries = true)
+            @CacheEvict(value = "schemeUpdateHistory", allEntries = true),
+            @CacheEvict(value = "distinctSchemeCategories", allEntries = true)
     })
     public boolean createScheme(ReceiveSchemeData schemeData) {
         if (!general.isValidSchemeData(schemeData)) {
@@ -262,7 +259,8 @@ public class AdminAPIService {
             @CacheEvict(cacheNames = "allSchemes", allEntries = true),
             @CacheEvict(cacheNames = "schemeAudit", allEntries = true),
             @CacheEvict(cacheNames = "verificationTaskOptions", allEntries = true),
-            @CacheEvict(cacheNames = "schemeUpdateHistory", key = "#id", condition = "#id != null && !#id.isBlank()")
+            @CacheEvict(cacheNames = "schemeUpdateHistory", key = "#id", condition = "#id != null && !#id.isBlank()"),
+            @CacheEvict(cacheNames = "distinctSchemeCategories", allEntries = true)
     })
     public List<SchemeResponse> updateScheme(String id, ReceiveSchemeData receiveData) {
         if (id == null || id.isBlank() || receiveData == null) {
@@ -351,7 +349,11 @@ public class AdminAPIService {
 
     @Caching(evict = {
             @CacheEvict(value = "allSchemes", allEntries = true),
-            @CacheEvict(value = "verificationTaskOptions", allEntries = true)
+            @CacheEvict(value = "verificationTaskOptions", allEntries = true),
+            @CacheEvict(value = "schemeAudit", allEntries = true),
+            @CacheEvict(value = "schemeUpdateHistory", allEntries = true),
+            @CacheEvict(value = "distinctSchemeCategories", allEntries = true)
+
     })
     public boolean removeScheme(String id) {
         try {

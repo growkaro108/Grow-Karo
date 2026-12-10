@@ -86,11 +86,12 @@ export default function TaskOverview({
         </div>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[900px] text-left text-sm">
+          <table className="w-full min-w-225 text-left text-sm">
             <thead className="bg-slate-950/70 text-xs uppercase tracking-wide text-slate-500">
               <tr>
                 <th className="px-4 py-3">Task</th>
                 <th className="px-4 py-3">Assigned scheme</th>
+                <th className="px-4 py-3">Amount</th>
                 <th className="px-4 py-3">
                   {isEmployee ? "Due date" : "Assignee / due"}
                 </th>
@@ -132,6 +133,9 @@ export default function TaskOverview({
                           })}
                         </>
                       )}
+                    </p>
+                    <p className="mt-1 text-xs text-slate-400">
+                      {task.amount && `Amount: ₹${Number(task.amount).toLocaleString("en-IN")}`}
                     </p>
                   </td>
                   <td className="px-4 py-4">

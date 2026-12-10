@@ -21,6 +21,7 @@ import java.util.Random;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -333,7 +334,7 @@ public class General {
     public Scheme toScheme(ReceiveSchemeData schemeData) {
         Scheme scheme = new Scheme();
         scheme.setSchemeName(schemeData.schemeName());
-        scheme.setSchemeCategory(schemeData.schemeCategory());
+        scheme.setSchemeCategory(schemeData.schemeCategory().toUpperCase(Locale.ROOT));
         scheme.setSchemeDetails(schemeData.schemeDetails());
         scheme.setPayoutFrequency(schemeData.payoutFrequency());
 
@@ -972,4 +973,10 @@ public class General {
 
         return userScheme;
     }
+
+    @Cacheable(value = "distinctSchemeCategories", key = "'distinctSchemeCategories'", unless = "#result == null || #result.isEmpty()")
+    public List<String> getDistinctSchemeCategories() {
+        return schemeRepository.findAllDistinctCategories();
+    }
+
 }

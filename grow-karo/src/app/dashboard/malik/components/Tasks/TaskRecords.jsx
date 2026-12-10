@@ -15,6 +15,7 @@ import {
 import { resolveMediaUrl } from "@/api/apiClient";
 import { formatDate } from "./taskConstants";
 import StatusPill from "./StatusPill";
+import { useEffect } from "react";
 
 const PAGE_SIZES = [5,10,15,25, 50, 100];
 
@@ -133,6 +134,7 @@ export default function TaskRecords({
   const totalPages = result.totalPages ?? 0;
   const isEnrollment = task.category === "USER_SCHEME_ENROLLMENT_CHECK";
   const isFiltered = Boolean(search) || recordFilter !== "ALL";
+
 
   return (
     <section
@@ -347,6 +349,11 @@ export default function TaskRecords({
                           <span className="mt-1.5 inline-block rounded-md bg-slate-800 px-2 py-0.5 text-[11px] text-slate-400">
                             {record.schemeCategory}
                           </span>
+                        )}
+                        {record.amount && (
+                          <p className="mt-1.5 inline-block rounded-md bg-emerald-800 px-2 py-0.5 text-[11px] text-slate-400">
+                           ₹ {record.amount || 0} 
+                          </p>
                         )}
                       </td>
 

@@ -9,7 +9,6 @@ import com.growkaro.backend.service.SystemSettingsService;
 
 import lombok.extern.slf4j.Slf4j;
 
-import org.springframework.cache.annotation.Cacheable;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -27,11 +26,12 @@ public class ApiController {
     private final General general;
     private final SystemSettingsService systemSettingsService;
 
-    public ApiController(ApiService apiService, @Lazy AdminAPIService adminAPIService, General general,SystemSettingsService systemSettingsService) {
+    public ApiController(ApiService apiService, @Lazy AdminAPIService adminAPIService, General general,
+            SystemSettingsService systemSettingsService) {
         this.apiService = apiService;
         this.adminAPIService = adminAPIService;
         this.general = general;
-        this.systemSettingsService=systemSettingsService;
+        this.systemSettingsService = systemSettingsService;
     }
 
     @GetMapping("/health")
@@ -43,11 +43,10 @@ public class ApiController {
     public ResponseEntity<Map<String, Object>> getAllScheme(@RequestParam String viewType) {
         try {
             List<SchemeResponse> allScheme = adminAPIService.getAllSchemes(viewType);
-            if (allScheme == null){
+            if (allScheme == null) {
                 log.error("Failed to fetch schemes for viewType: {}", viewType);
                 return ResponseEntity.internalServerError().build();
-            }
-            else
+            } else
                 return ResponseEntity.ok(general.response("success", "Load successfully..", allScheme));
         } catch (Exception e) {
             log.error("Exception while fetching schemes for viewType {}: {}", viewType, e.getMessage());
@@ -85,7 +84,7 @@ public class ApiController {
         return ResponseEntity.ok(apiService.support());
     }
 
-     @GetMapping("/settings")
+    @GetMapping("/settings")
     public ResponseEntity<Map<String, Object>> getSettings() {
         try {
             SystemSettings settings = systemSettingsService.getSettings();

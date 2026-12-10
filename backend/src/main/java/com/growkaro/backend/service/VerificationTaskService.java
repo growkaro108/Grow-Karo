@@ -4,7 +4,6 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -13,7 +12,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -69,7 +67,7 @@ import com.growkaro.backend.repository.VerificationTaskAuditRepository;
 import com.growkaro.backend.repository.VerificationTaskRecordRepository;
 import com.growkaro.backend.repository.VerificationTaskRepository;
 import com.growkaro.backend.security.UserPrincipal;
-
+import com.growkaro.backend.common.General;
 import com.growkaro.backend.common.NotificationBroadcaster;
 
 @Service
@@ -91,6 +89,7 @@ public class VerificationTaskService {
     private final NotificationBroadcaster notificationBroadcaster;
     private final EmployeeService employeeService;
     private final LocalFileStorageService fileStorageService;
+    private final General general;
 
     public VerificationTaskService(
             VerificationTaskRepository taskRepository,
@@ -103,7 +102,8 @@ public class VerificationTaskService {
             NotificationRepository notificationRepository,
             NotificationBroadcaster notificationBroadcaster,
             EmployeeService employeeService,
-            LocalFileStorageService fileStorageService) {
+            LocalFileStorageService fileStorageService,
+            General general) {
         this.taskRepository = taskRepository;
         this.recordRepository = recordRepository;
         this.auditRepository = auditRepository;
@@ -115,6 +115,7 @@ public class VerificationTaskService {
         this.notificationBroadcaster = notificationBroadcaster;
         this.employeeService = employeeService;
         this.fileStorageService = fileStorageService;
+        this.general = general;
     }
 
     @Transactional(readOnly = true)
@@ -203,7 +204,8 @@ public class VerificationTaskService {
             scopeValue = scheme.getSchemeId();
             scopeLabel = scheme.getSchemeName();
         } else {
-            if (!java.util.Arrays.stream(SchemeCategory.values()).map(Enum::name).toList().contains(scopeValue)) {
+            List<String> validCategories = general.getDistinctSchemeCategories();
+            if (!validCategories.contains(scopeValue)) {
                 throw badRequest("Select a valid scheme category.");
             }
             scopeLabel = scopeValue;
