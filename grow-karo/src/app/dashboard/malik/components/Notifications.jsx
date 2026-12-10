@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef, use } from "react";
 import {
   Check,
   Trash2,
@@ -14,14 +14,31 @@ import {
 import {
   fetchAdminNotifications,
   markAdminNotificationsAsRead,
+  fetchVerificationTaskNotifications,
+  markVerificationTaskNotificationRead,
 } from "@/api/adminApi";
 import { buildSseUrl } from "@/api/apiClient";
+import { userContext } from "@/context/UserContext";
 
 export default function NotificationDropdown({ setShowNotifications }) {
+  const { authUser } = use(userContext);
+  const isEmployee = authUser?.role === "EMPLOYEE";
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [filterUnread, setFilterUnread] = useState(false);
   const [, setLoading] = useState(false);
+  const knownNotificationIds = useRef(new Set());
+
+  const addNotification = useCallback((notification) => {
+    if (!notification.id || knownNotificationIds.current.has(notification.id)) {
+      return;
+    }
+    knownNotificationIds.current.add(notification.id);
+    setNotifications((prev) => [notification, ...prev]);
+    if (notification.isUnread) {
+      setUnreadCount((prev) => prev + 1);
+    }
+  }, []);
 
   const getIconAndStyle = (type, actionType) => {
     const act = (actionType || type || "").toUpperCase();
@@ -80,15 +97,22 @@ export default function NotificationDropdown({ setShowNotifications }) {
   const loadNotifications = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetchAdminNotifications(1, 10);
+      const [adminResult, taskResult] = await Promise.allSettled([
+        isEmployee ? Promise.resolve(null) : fetchAdminNotifications(1, 10),
+        fetchVerificationTaskNotifications(),
+      ]);
+      if (!isEmployee && adminResult.status === "rejected") {
+        console.error("Error loading admin notifications:", adminResult.reason);
+      }
+      if (taskResult.status === "rejected") {
+        console.error("Error loading task notifications:", taskResult.reason);
+      }
+      const res = adminResult.status === "fulfilled" ? adminResult.value : null;
+      const taskNotifications =
+        taskResult.status === "fulfilled" ? taskResult.value : [];
       const data = res?.data || res || {};
-      // console.log(data);
       const rawList = data.items || data.notifications || [];
-      const count = Number(
-        data.unreadCount ?? rawList.filter((n) => !n.read).length,
-      );
-
-      const mapped = rawList.map((n) => {
+      const mapNotification = (n, isTaskNotification = false) => {
         const style = getIconAndStyle(n.type, n.actionType);
         return {
           id: n.id,
@@ -99,19 +123,59 @@ export default function NotificationDropdown({ setShowNotifications }) {
           time: formatTime(n.createdAt),
           isUnread: !n.read,
           actionUrl: n.actionUrl,
+          createdAt: n.createdAt,
+          isTaskNotification:
+            isTaskNotification || String(n.actionType || "").startsWith("TASK_"),
           icon: style.icon,
           iconColor: style.iconColor,
         };
+      };
+      const mapped = [
+        ...(Array.isArray(taskNotifications)
+          ? taskNotifications.map((notification) =>
+              mapNotification(notification, true),
+            )
+          : []),
+        ...rawList.map((notification) => mapNotification(notification)),
+      ];
+      const uniqueNotifications = [
+        ...new Map(
+          mapped.map((notification) => [notification.id, notification]),
+        ).values(),
+      ].sort(
+        (a, b) =>
+          new Date(b.createdAt || 0).getTime() -
+          new Date(a.createdAt || 0).getTime(),
+      );
+      uniqueNotifications.forEach((notification) =>
+        knownNotificationIds.current.add(notification.id),
+      );
+      setNotifications((current) => {
+        const byId = new Map(
+          current.map((notification) => [notification.id, notification]),
+        );
+        uniqueNotifications.forEach((notification) =>
+          byId.set(notification.id, notification),
+        );
+        return [...byId.values()].sort(
+          (a, b) =>
+            new Date(b.createdAt || 0).getTime() -
+            new Date(a.createdAt || 0).getTime(),
+        );
       });
-
-      setNotifications(mapped);
-      setUnreadCount(count);
+      setUnreadCount(
+        Math.max(
+          Number(data.unreadCount ?? 0),
+          uniqueNotifications.filter((notification) => notification.isUnread)
+            .length,
+        ),
+      );
     } catch (e) {
-      console.error("Error loading admin notifications:", e);
+      console.error("Error processing notifications:", e);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [isEmployee]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -120,68 +184,100 @@ export default function NotificationDropdown({ setShowNotifications }) {
 
   // Subscribe to Admin SSE Stream
   useEffect(() => {
-    const sseUrl = buildSseUrl("admin/notifications/stream");
-
-    let eventSource;
-    try {
-      eventSource = new EventSource(sseUrl,{ withCredentials: true });
-
-      eventSource.addEventListener("notification", (event) => {
-        try {
-          const raw = JSON.parse(event.data);
-          const style = getIconAndStyle(raw.notificationType, raw.actionType);
-          const newNotif = {
-            id: raw.id,
-            type: raw.notificationType,
-            actionType: raw.actionType,
-            title: raw.title,
-            description: raw.message,
-            time: "Just now",
-            isUnread: !raw.read,
-            actionUrl: raw.actionUrl,
-            icon: style.icon,
-            iconColor: style.iconColor,
-          };
-
-          setNotifications((prev) => {
-            if (prev.some((x) => x.id === newNotif.id)) return prev;
-            return [newNotif, ...prev];
-          });
-          setUnreadCount((prev) => prev + 1);
-        } catch (err) {
-          console.error("Failed to parse admin notification SSE:", err);
-        }
-      });
-    } catch (err) {
-      console.error("Failed to connect admin SSE stream:", err);
-    }
-
-    return () => {
-      if (eventSource) {
-        eventSource.close();
+    const eventSources = [];
+    const streams = isEmployee
+      ? [{ url: "admin/tasks/notifications/stream", isTaskNotification: true }]
+      : [
+          { url: "admin/notifications/stream", isTaskNotification: false },
+          { url: "admin/tasks/notifications/stream", isTaskNotification: true },
+        ];
+    const onNotification = (event, isTaskNotification) => {
+      try {
+        const raw = JSON.parse(event.data);
+        const style = getIconAndStyle(raw.notificationType, raw.actionType);
+        const newNotif = {
+          id: raw.id,
+          type: raw.notificationType,
+          actionType: raw.actionType,
+          title: raw.title,
+          description: raw.message,
+          time: "Just now",
+          isUnread: !raw.read,
+          actionUrl: raw.actionUrl,
+          createdAt: raw.createdAt,
+          isTaskNotification:
+            isTaskNotification ||
+            String(raw.actionType || "").startsWith("TASK_"),
+          icon: style.icon,
+          iconColor: style.iconColor,
+        };
+        addNotification(newNotif);
+      } catch (err) {
+        console.error("Failed to parse notification SSE:", err);
       }
     };
-  }, []);
+    streams.forEach(({ url, isTaskNotification }) => {
+      try {
+        const eventSource = new EventSource(buildSseUrl(url), {
+          withCredentials: true,
+        });
+        eventSource.addEventListener("notification", (event) =>
+          onNotification(event, isTaskNotification),
+        );
+        eventSources.push(eventSource);
+      } catch (err) {
+        console.error(`Failed to connect notification stream (${url}):`, err);
+      }
+    });
+
+    return () => {
+      eventSources.forEach((eventSource) => eventSource.close());
+    };
+  }, [addNotification, isEmployee]);
 
   const markAsRead = async (id) => {
-    setNotifications((prev) =>
-      prev.map((n) => (n.id === id ? { ...n, isUnread: false } : n)),
-    );
-    setUnreadCount((prev) => Math.max(0, prev - 1));
+    const notification = notifications.find((item) => item.id === id);
+    if (!notification) return;
     try {
-      await markAdminNotificationsAsRead([id]);
+      if (notification.isTaskNotification) {
+        await markVerificationTaskNotificationRead(id);
+      } else {
+        await markAdminNotificationsAsRead([id]);
+      }
+      setNotifications((prev) =>
+        prev.map((item) =>
+          item.id === id ? { ...item, isUnread: false } : item,
+        ),
+      );
+      if (notification.isUnread) {
+        setUnreadCount((prev) => Math.max(0, prev - 1));
+      }
     } catch (e) {
-      console.error(e);
+      console.error("Error marking notification as read:", e);
     }
   };
 
   const markAllRead = async () => {
-    setNotifications((prev) => prev.map((n) => ({ ...n, isUnread: false })));
-    setUnreadCount(0);
     try {
-      await markAdminNotificationsAsRead([]);
+      const pendingUpdates = [];
+      if (!isEmployee) {
+        pendingUpdates.push(markAdminNotificationsAsRead([]));
+      }
+      pendingUpdates.push(
+        ...notifications
+          .filter(
+            (notification) =>
+              notification.isTaskNotification && notification.isUnread,
+          )
+          .map((notification) =>
+            markVerificationTaskNotificationRead(notification.id),
+          ),
+      );
+      await Promise.all(pendingUpdates);
+      setNotifications((prev) => prev.map((n) => ({ ...n, isUnread: false })));
+      setUnreadCount(0);
     } catch (e) {
-      console.error(e);
+      console.error("Error marking all notifications as read:", e);
     }
   };
 

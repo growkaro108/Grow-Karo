@@ -27,7 +27,8 @@ public interface VerificationTaskRecordRepository extends JpaRepository<Verifica
             LEFT JOIN us.user u
             LEFT JOIN us.dailyDepositLedger deposit ON deposit.depositId = r.sourceRecordId
             WHERE r.task.id = :taskId
-                    AND (:state IS NULL OR r.state = :state)
+                    AND (:state IS NULL OR r.state = :state
+                            OR (:includeReverify = true AND r.state = com.growkaro.backend.enums.VerificationRecordStatus.REVERIFY))
                     AND (:search = ''
                             OR LOWER(COALESCE(u.name, '')) LIKE LOWER(CONCAT('%', :search, '%'))
                             OR LOWER(COALESCE(u.email, '')) LIKE LOWER(CONCAT('%', :search, '%'))
@@ -43,7 +44,8 @@ public interface VerificationTaskRecordRepository extends JpaRepository<Verifica
             LEFT JOIN us.user u
             LEFT JOIN us.dailyDepositLedger deposit ON deposit.depositId = r.sourceRecordId
             WHERE r.task.id = :taskId
-                    AND (:state IS NULL OR r.state = :state)
+                    AND (:state IS NULL OR r.state = :state
+                            OR (:includeReverify = true AND r.state = com.growkaro.backend.enums.VerificationRecordStatus.REVERIFY))
                     AND (:search = ''
                             OR LOWER(COALESCE(u.name, '')) LIKE LOWER(CONCAT('%', :search, '%'))
                             OR LOWER(COALESCE(u.email, '')) LIKE LOWER(CONCAT('%', :search, '%'))
@@ -57,6 +59,7 @@ public interface VerificationTaskRecordRepository extends JpaRepository<Verifica
             @Param("taskId") String taskId,
             @Param("search") String search,
             @Param("state") VerificationRecordStatus state,
+            @Param("includeReverify") boolean includeReverify,
             Pageable pageable);
 
     Optional<VerificationTaskRecord> findByIdAndTask_Id(String id, String taskId);

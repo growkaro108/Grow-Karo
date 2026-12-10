@@ -38,19 +38,13 @@ export default function TaskActionDialog({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm"
-      role="presentation"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
+    <section
+      aria-labelledby="task-action-title"
+      className="rounded-2xl border border-slate-700 bg-slate-900 p-5 shadow-lg shadow-black/20"
     >
       <form
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="task-action-title"
         onSubmit={submit}
-        className="max-h-[90vh] w-full max-w-xl space-y-4 overflow-y-auto rounded-2xl border border-slate-700 bg-slate-900 p-5 shadow-2xl"
+        className="mx-auto max-w-2xl space-y-4"
       >
         <div className="flex items-start justify-between gap-4">
           <div>
@@ -71,7 +65,7 @@ export default function TaskActionDialog({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close dialog"
+            aria-label="Cancel task action"
             className="rounded-lg p-2 text-slate-400 hover:bg-slate-800"
           >
             <X size={18} />
@@ -222,6 +216,6 @@ export default function TaskActionDialog({
           </button>
         </div>
       </form>
-    </div>
+    </section>
   );
 }

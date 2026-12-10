@@ -15,9 +15,8 @@ import {
 import { resolveMediaUrl } from "@/api/apiClient";
 import { formatDate } from "./taskConstants";
 import StatusPill from "./StatusPill";
-import { useEffect } from "react";
 
-const PAGE_SIZES = [5,10,15,25, 50, 100];
+const PAGE_SIZES = [5, 10, 15, 25, 50, 100];
 
 const focusRing =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900";
@@ -135,7 +134,6 @@ export default function TaskRecords({
   const isEnrollment = task.category === "USER_SCHEME_ENROLLMENT_CHECK";
   const isFiltered = Boolean(search) || recordFilter !== "ALL";
 
-
   return (
     <section
       aria-labelledby="task-records-title"
@@ -199,7 +197,7 @@ export default function TaskRecords({
 
           <div
             role="group"
-            aria-label="Filter records"
+            aria-label="Filter records by verification status"
             className="flex items-center gap-1 rounded-lg border border-slate-800 bg-slate-950/60 p-1"
           >
             <FilterTab
@@ -207,6 +205,18 @@ export default function TaskRecords({
               onClick={() => onRecordFilter("ALL")}
             >
               All
+            </FilterTab>
+            <FilterTab
+              active={recordFilter === "VERIFIED"}
+              onClick={() => onRecordFilter("VERIFIED")}
+            >
+              Verified
+            </FilterTab>
+            <FilterTab
+              active={recordFilter === "UNVERIFIED"}
+              onClick={() => onRecordFilter("UNVERIFIED")}
+            >
+              Unverified
             </FilterTab>
             {!isEmployee && (
               <FilterTab

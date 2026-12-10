@@ -272,9 +272,11 @@ public class VerificationTaskService {
             throw badRequest("Record search must be 100 characters or fewer.");
         }
         VerificationRecordStatus state = null;
+        boolean includeReverify = false;
         if (!blank(stateFilter)) {
             try {
                 state = VerificationRecordStatus.valueOf(stateFilter.trim().toUpperCase(Locale.ROOT));
+                includeReverify = state == VerificationRecordStatus.UNVERIFIED;
             } catch (IllegalArgumentException exception) {
                 throw badRequest("Select a valid record status filter.");
             }
@@ -283,6 +285,7 @@ public class VerificationTaskService {
                 task.getId(),
                 normalizedSearch,
                 state,
+                includeReverify,
                 PageRequest.of(page, size, Sort.by(
                         Sort.Order.asc("createdAt"),
                         Sort.Order.asc("id"))));

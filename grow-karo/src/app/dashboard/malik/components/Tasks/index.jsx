@@ -1,21 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  CheckCircle2,
-  ClipboardCheck,
-  Clock3,
-  Flag,
-} from "lucide-react";
+import { CheckCircle2, ClipboardCheck, Clock3, Flag } from "lucide-react";
 import { buildSseUrl } from "@/api/apiClient";
 import {
   createVerificationTask,
-  fetchVerificationTaskNotifications,
   fetchVerificationTaskOptions,
   fetchVerificationTaskRecords,
   fetchVerificationTasks,
   flagVerificationTaskRecord,
-  markVerificationTaskNotificationRead,
   resolveVerificationTaskRecord,
   verifyVerificationTaskRecord,
 } from "@/api/adminApi";
@@ -52,15 +45,6 @@ const TaskActionDialog = dynamic(() => import("./TaskActionDialog"), {
 });
 // import TaskDetailHeader from "./TaskDetailHeader";
 const TaskDetailHeader = dynamic(() => import("./TaskDetailHeader"), {
-  loading: () => (
-    <div className="rounded-lg border border-slate-700/50 bg-slate-950/50 p-4 text-sm text-slate-400">
-        <div className="h-4 w-full animate-pulse rounded bg-slate-800" />
-        <div className="mt-2 h-4 w-3/4 animate-pulse rounded bg-slate-800" />
-    </div>
-  ),
-});
-// import TaskNotifications from "./TaskNotifications";
-const TaskNotifications = dynamic(() => import("./TaskNotifications"), {
   loading: () => (
     <div className="rounded-lg border border-slate-700/50 bg-slate-950/50 p-4 text-sm text-slate-400">
       <div className="h-4 w-full animate-pulse rounded bg-slate-800" />
@@ -113,7 +97,6 @@ export default function TasksTab({ isEmployee = false }) {
     schemes: [],
     schemeCategories: [],
   });
-  const [notifications, setNotifications] = useState([]);
   const [selectedTaskId, setSelectedTaskId] = useState("");
   const [records, setRecords] = useState(EMPTY_RECORD_PAGE);
   const [recordPage, setRecordPage] = useState(0);
@@ -130,7 +113,6 @@ export default function TasksTab({ isEmployee = false }) {
   const [saving, setSaving] = useState(false);
   const [savingId, setSavingId] = useState("");
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
   const selectedTaskIdRef = useRef(selectedTaskId);
 
   useEffect(() => {
@@ -142,13 +124,11 @@ export default function TasksTab({ isEmployee = false }) {
       if (showSpinner) setLoading(true);
       setError("");
       try {
-        const [taskData, notificationData, optionData] = await Promise.all([
+        const [taskData, optionData] = await Promise.all([
           fetchVerificationTasks(),
-          fetchVerificationTaskNotifications(),
           isEmployee ? Promise.resolve(null) : fetchVerificationTaskOptions(),
         ]);
         setTasks(taskData);
-        setNotifications(notificationData);
         if (optionData) setOptions(optionData);
       } catch (loadError) {
         setError(loadError.message || "Could not load task information.");
@@ -167,18 +147,15 @@ export default function TasksTab({ isEmployee = false }) {
     );
     source.addEventListener("notification", () => {
       loadData(false);
-      if (selectedTaskIdRef.current)
-        setRecordRefresh((current) => current + 1);
+      if (selectedTaskIdRef.current) setRecordRefresh((current) => current + 1);
     });
     Promise.all([
       fetchVerificationTasks(),
-      fetchVerificationTaskNotifications(),
       isEmployee ? Promise.resolve(null) : fetchVerificationTaskOptions(),
     ])
-      .then(([taskData, notificationData, optionData]) => {
+      .then(([taskData, optionData]) => {
         if (!active) return;
         setTasks(taskData);
-        setNotifications(notificationData);
         if (optionData) setOptions(optionData);
       })
       .catch((loadError) => {
@@ -190,8 +167,7 @@ export default function TasksTab({ isEmployee = false }) {
       });
     const timer = window.setInterval(() => {
       loadData(false);
-      if (selectedTaskIdRef.current)
-        setRecordRefresh((current) => current + 1);
+      if (selectedTaskIdRef.current) setRecordRefresh((current) => current + 1);
     }, 30000);
     return () => {
       active = false;
@@ -205,7 +181,7 @@ export default function TasksTab({ isEmployee = false }) {
 
     let active = true;
     const search = recordSearch.trim();
-    const state = recordFilter === "FLAGGED" ? "FLAGGED" : "";
+    const state = recordFilter === "ALL" ? "" : recordFilter;
     const timer = window.setTimeout(
       async () => {
         setRecordsLoading(true);
@@ -224,13 +200,14 @@ export default function TasksTab({ isEmployee = false }) {
           }
           //check if result is different from current records, if yes then setRecords else do nothing
           if (JSON.stringify(result) !== JSON.stringify(records)) {
-          //  console.log("Updating records state with new data.");
-           setRecords(result);
+            //  console.log("Updating records state with new data.");
+            setRecords(result);
           }
-          
         } catch (loadError) {
           if (active)
-            setError(loadError.message || "Could not load this task's records.");
+            setError(
+              loadError.message || "Could not load this task's records.",
+            );
         } finally {
           if (active) setRecordsLoading(false);
         }
@@ -294,9 +271,6 @@ export default function TasksTab({ isEmployee = false }) {
     try {
       const task = await createVerificationTask(payload);
       setCreateOpen(false);
-      setSuccess(
-        `Task assigned to ${task.assigneeName}. ${task.totalRecords} records are ready for verification.`,
-      );
       await loadData(false);
       setRecordFilter("ALL");
       setRecordSearch("");
@@ -314,7 +288,6 @@ export default function TasksTab({ isEmployee = false }) {
     if (!dialog || !selectedTask) return;
     setSavingId(dialog.record.id);
     setError("");
-    setSuccess("");
     try {
       if (dialog.type === "FLAG") {
         await flagVerificationTaskRecord(
@@ -323,20 +296,13 @@ export default function TasksTab({ isEmployee = false }) {
           { reasonCode: payload.reasonCode, remarks: payload.remarks },
           payload.proof,
         );
-        setSuccess("Discrepancy flagged and sent to Super Admin.");
       } else {
         await resolveVerificationTaskRecord(
           selectedTask.id,
           dialog.record.id,
           payload,
         );
-        setSuccess(
-          payload.decision === "RETURN"
-            ? "Record sent back for re-verification."
-            : "Flagged record resolved.",
-        );
       }
-      setTimeout(() => setSuccess(""), 3000);
       setDialog(null);
       await refreshSelected();
     } catch (saveError) {
@@ -350,31 +316,13 @@ export default function TasksTab({ isEmployee = false }) {
     if (!selectedTask) return;
     setSavingId(record.id);
     setError("");
-    setSuccess("");
     try {
       await verifyVerificationTaskRecord(selectedTask.id, record.id);
-      setSuccess("Record marked as verified.");
       await refreshSelected();
-      setTimeout(() => setSuccess(""), 3000);
     } catch (saveError) {
       setError(saveError.message || "Could not verify this record.");
     } finally {
       setSavingId("");
-    }
-  };
-
-  const markNotificationRead = async (notification) => {
-    try {
-      await markVerificationTaskNotificationRead(notification.id);
-      setNotifications((current) =>
-        current.map((item) =>
-          item.id === notification.id ? { ...item, read: true } : item,
-        ),
-      );
-    } catch (notificationError) {
-      setError(
-        notificationError.message || "Could not update notification status.",
-      );
     }
   };
 
@@ -396,20 +344,6 @@ export default function TasksTab({ isEmployee = false }) {
           {error}
         </div>
       )}
-      {success && (
-        <div
-          role="status"
-          className="rounded-lg border border-emerald-800 bg-emerald-950/40 px-4 py-3 text-sm text-emerald-200"
-        >
-          {success}
-        </div>
-      )}
-
-      <TaskNotifications
-        notifications={notifications}
-        onMarkRead={markNotificationRead}
-      />
-
       {!isEmployee && createOpen && (
         <CreateTaskForm
           options={options}
@@ -470,6 +404,16 @@ export default function TasksTab({ isEmployee = false }) {
               setRecordsLoading(false);
             }}
           />
+          {dialog && (
+            <TaskActionDialog
+              action={dialog.type}
+              record={dialog.record}
+              options={options}
+              saving={savingId === dialog.record.id}
+              onClose={() => setDialog(null)}
+              onSubmit={submitAction}
+            />
+          )}
           <TaskRecords
             task={selectedTask}
             result={records}
@@ -500,16 +444,6 @@ export default function TasksTab({ isEmployee = false }) {
         </div>
       )}
 
-      {dialog && selectedTask && (
-        <TaskActionDialog
-          action={dialog.type}
-          record={dialog.record}
-          options={options}
-          saving={savingId === dialog.record.id}
-          onClose={() => setDialog(null)}
-          onSubmit={submitAction}
-        />
-      )}
       {!isEmployee && !tasks.length && !loading && (
         <p className="flex items-center gap-2 text-xs text-slate-600">
           <ClipboardCheck size={14} /> Enrollment and deposit corrections are
