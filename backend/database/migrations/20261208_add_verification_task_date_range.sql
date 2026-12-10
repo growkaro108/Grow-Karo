@@ -1,8 +1,4 @@
-ALTER TABLE verification_tasks
-    ADD COLUMN IF NOT EXISTS deposit_from_date date,
-    ADD COLUMN IF NOT EXISTS deposit_to_date date;
-
-  ALTER TABLE notifications
+ALTER TABLE notifications
 DROP CONSTRAINT notifications_action_type_check;
 
 
@@ -34,6 +30,7 @@ CHECK (action_type IN (
         'SYSTEM_ALERT',
         'ISSUE_REPLIED',
         'ISSUE_RESOLVED',
+		  'TASK_ASSIGNED',
         'TASK_FLAGGED',
         'TASK_RESOLVED',
         'INFO'
@@ -70,6 +67,7 @@ CHECK (action_type IN (
         'SYSTEM_ALERT',
         'ISSUE_REPLIED',
         'ISSUE_RESOLVED',
+		  'TASK_ASSIGNED',
         'TASK_FLAGGED',
         'TASK_RESOLVED',
         'INFO'

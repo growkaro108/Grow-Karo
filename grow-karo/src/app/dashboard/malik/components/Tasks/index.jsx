@@ -13,6 +13,9 @@ import {
   verifyVerificationTaskRecord,
 } from "@/api/adminApi";
 import dynamic from "next/dynamic";
+import { errorMessage, successMessage } from "@/components/Message";
+import { settleMaturedScheme } from "../../../../../../services/malikService";
+import { sanitizeQuery } from "../user-management/format";
 // import CreateTaskForm from "./CreateTaskForm";
 //lazy load the createtaskFor with proper skeleton
 const CreateTaskForm = dynamic(() => import("./CreateTaskForm"), {
@@ -120,13 +123,15 @@ export default function TasksTab({ isEmployee = false }) {
   }, [selectedTaskId]);
 
   const loadData = useCallback(
-    async (showSpinner = true) => {
+    async (showSpinner = true, refreshOptions = true) => {
       if (showSpinner) setLoading(true);
       setError("");
       try {
         const [taskData, optionData] = await Promise.all([
           fetchVerificationTasks(),
-          isEmployee ? Promise.resolve(null) : fetchVerificationTaskOptions(),
+          !refreshOptions || isEmployee
+            ? Promise.resolve(null)
+            : fetchVerificationTaskOptions(),
         ]);
         setTasks(taskData);
         if (optionData) setOptions(optionData);
@@ -146,7 +151,7 @@ export default function TasksTab({ isEmployee = false }) {
       { withCredentials: true },
     );
     source.addEventListener("notification", () => {
-      loadData(false);
+      loadData(false, false);
       if (selectedTaskIdRef.current) setRecordRefresh((current) => current + 1);
     });
     Promise.all([
@@ -165,14 +170,9 @@ export default function TasksTab({ isEmployee = false }) {
       .finally(() => {
         if (active) setLoading(false);
       });
-    const timer = window.setInterval(() => {
-      loadData(false);
-      if (selectedTaskIdRef.current) setRecordRefresh((current) => current + 1);
-    }, 30000);
     return () => {
       active = false;
       source.close();
-      window.clearInterval(timer);
     };
   }, [isEmployee, loadData]);
 
@@ -180,7 +180,7 @@ export default function TasksTab({ isEmployee = false }) {
     if (!selectedTaskId) return undefined;
 
     let active = true;
-    const search = recordSearch.trim();
+    const search = sanitizeQuery(recordSearch);
     const state = recordFilter === "ALL" ? "" : recordFilter;
     const timer = window.setTimeout(
       async () => {
@@ -267,7 +267,6 @@ export default function TasksTab({ isEmployee = false }) {
   const submitCreate = async (payload) => {
     setSaving(true);
     setError("");
-    setSuccess("");
     try {
       const task = await createVerificationTask(payload);
       setCreateOpen(false);
@@ -277,8 +276,10 @@ export default function TasksTab({ isEmployee = false }) {
       setRecordPage(0);
       setRecords(EMPTY_RECORD_PAGE);
       setSelectedTaskId(task.id);
+      successMessage("Task created successfully.");
     } catch (saveError) {
       setError(saveError.message || "Could not create the task.");
+      errorMessage(saveError.message || "Could not create the task.");
     } finally {
       setSaving(false);
     }
@@ -387,7 +388,7 @@ export default function TasksTab({ isEmployee = false }) {
             statusFilter={statusFilter}
             onStatusFilter={setStatusFilter}
             search={taskSearch}
-            onSearch={setTaskSearch}
+            onSearch={setTimeout(() => setTaskSearch(sanitizeQuery(taskSearch)), 500)}
             onOpenTask={openTask}
           />
         </>

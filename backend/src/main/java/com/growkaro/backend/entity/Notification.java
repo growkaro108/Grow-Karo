@@ -96,6 +96,7 @@ public class Notification {
         SYSTEM_ALERT,
         ISSUE_REPLIED,
         ISSUE_RESOLVED,
+        TASK_ASSIGNED,
         TASK_FLAGGED,
         TASK_RESOLVED,
         INFO

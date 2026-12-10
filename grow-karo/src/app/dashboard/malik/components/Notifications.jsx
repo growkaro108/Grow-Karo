@@ -19,12 +19,14 @@ import {
 } from "@/api/adminApi";
 import { buildSseUrl } from "@/api/apiClient";
 import { userContext } from "@/context/UserContext";
+import { adminContext } from "@/context/AdminContext";
 
 export default function NotificationDropdown({ setShowNotifications }) {
   const { authUser } = use(userContext);
   const isEmployee = authUser?.role === "EMPLOYEE";
   const [notifications, setNotifications] = useState([]);
-  const [unreadCount, setUnreadCount] = useState(0);
+  // const [unreadCount, setUnreadCount] = useState(0);
+  const {unreadCount, setUnreadCount} = use(adminContext);
   const [filterUnread, setFilterUnread] = useState(false);
   const [, setLoading] = useState(false);
   const knownNotificationIds = useRef(new Set());

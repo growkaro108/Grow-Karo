@@ -245,7 +245,8 @@ export default function AdminPanel() {
           activeTab={activeTab}
           setActiveTab={setRequestedTab}
           onMenuClick={() => setMobileNavOpen(true)}
-          canShowNotifications={!isEmployee || allowedTabs.includes("overview")}
+          // canShowNotifications={!isEmployee || allowedTabs.includes("overview")}
+          canShowNotifications={true}
         />
 
         <main className="scrollbar-thin flex-1 overflow-y-auto px-4 py-6 sm:px-6">

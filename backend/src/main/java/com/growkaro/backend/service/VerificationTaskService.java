@@ -252,6 +252,10 @@ public class VerificationTaskService {
                     deposit.scheme()));
         }
         recordRepository.saveAll(records);
+        sendNotification(assignee.getId(), ReceiverType.Employee, ActionType.TASK_ASSIGNED,
+                "New verification task assigned",
+                "A verification task for " + task.getScopeLabel() + " has been assigned to you.",
+                "/dashboard?tab=tasks&task=" + task.getId());
         return toTaskView(task, records);
     }
 
@@ -496,7 +500,8 @@ public class VerificationTaskService {
     public List<VerificationTaskNotificationView> getNotifications(UserPrincipal actor) {
         ReceiverType receiver = isSuperAdmin(actor) ? ReceiverType.Admin : ReceiverType.Employee;
         return notificationRepository.findByReceiverIdAndReceiverTypeAndActionTypeIn(
-                actor.getId(), receiver, List.of(ActionType.TASK_FLAGGED, ActionType.TASK_RESOLVED),
+                actor.getId(), receiver,
+                List.of(ActionType.TASK_ASSIGNED, ActionType.TASK_FLAGGED, ActionType.TASK_RESOLVED),
                 PageRequest.of(0, 30, Sort.by("createdAt").descending()))
                 .getContent().stream()
                 .map(VerificationTaskNotificationView::from)
