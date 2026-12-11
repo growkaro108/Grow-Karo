@@ -25,7 +25,7 @@ public interface UserRepository extends JpaRepository<User, String> {
         @Query("SELECT u.email FROM User u WHERE u.schemeAlerts = true")
         List<String> findEmailOfUsersWantSchemeAlerts();
 
-        //find by id with nominee and guardian
+        // find by id with nominee and guardian
         @Query("SELECT u FROM User u LEFT JOIN FETCH u.nominees un LEFT JOIN FETCH u.guardian ug WHERE u.id = :userId")
         Optional<User> findByIdWithNomineeAndGuardian(@Param("userId") String userId);
 
@@ -40,12 +40,48 @@ public interface UserRepository extends JpaRepository<User, String> {
                         "LOWER(u.id) LIKE LOWER(CONCAT('%', :query, '%'))")
         Page<User> searchUsers(@Param("query") String query, Pageable pageable);
 
-        @Query("SELECT u FROM User u WHERE " +
-                        "u.role = :role AND (" +
-                        "LOWER(u.name) LIKE LOWER(CONCAT('%', :query, '%')) OR " +
-                        "LOWER(u.email) LIKE LOWER(CONCAT('%', :query, '%')) OR " +
-                        "LOWER(u.id) LIKE LOWER(CONCAT('%', :query, '%')))")
-        Page<User> findByQueryAndRole(@Param("query") String query, @Param("role") Role role, Pageable pageable);
+        @Query(value = """
+                        SELECT DISTINCT u FROM User u
+                        LEFT JOIN FETCH u.enrolledSchemes es
+                        LEFT JOIN FETCH es.scheme
+                        WHERE u.role = :role
+                          AND (
+                               :query IS NULL OR :query = '' OR
+                               LOWER(u.name) LIKE LOWER(CONCAT('%', :query, '%')) OR
+                               LOWER(u.email) LIKE LOWER(CONCAT('%', :query, '%')) OR
+                               LOWER(u.id) LIKE LOWER(CONCAT('%', :query, '%'))
+                          )
+                          AND (
+                               :schemeFilter IS NULL OR :schemeFilter = '' OR LOWER(:schemeFilter) = 'all' OR
+                               EXISTS (
+                                   SELECT sub.userSchemeId FROM UserScheme sub
+                                   WHERE sub.user = u
+                                     AND LOWER(sub.scheme.schemeId) = LOWER(:schemeFilter)
+                               )
+                          )
+                        """, countQuery = """
+                        SELECT COUNT(DISTINCT u) FROM User u
+                        WHERE u.role = :role
+                          AND (
+                               :query IS NULL OR :query = '' OR
+                               LOWER(u.name) LIKE LOWER(CONCAT('%', :query, '%')) OR
+                               LOWER(u.email) LIKE LOWER(CONCAT('%', :query, '%')) OR
+                               LOWER(u.id) LIKE LOWER(CONCAT('%', :query, '%'))
+                          )
+                          AND (
+                               :schemeFilter IS NULL OR :schemeFilter = '' OR LOWER(:schemeFilter) = 'all' OR
+                               EXISTS (
+                                   SELECT sub.userSchemeId FROM UserScheme sub
+                                   WHERE sub.user = u
+                                     AND LOWER(sub.scheme.schemeId) = LOWER(:schemeFilter)
+                               )
+                          )
+                        """)
+        Page<User> findByQueryAndRole(
+                        @Param("query") String query,
+                        @Param("schemeFilter") String schemeFilter,
+                        @Param("role") Role role,
+                        Pageable pageable);
 
         // fetch who have at least one userscheme
         @Query("SELECT DISTINCT u FROM User u JOIN FETCH u.enrolledSchemes us JOIN FETCH us.scheme s")

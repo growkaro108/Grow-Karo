@@ -1909,18 +1909,23 @@ public class AdminAPIService {
     }
 
     @Transactional(readOnly = true)
-    @Cacheable(value = "adminUsersReport", key = "T(java.util.Objects).toString(#query, '') + ':' + #pageable.pageNumber + ':' + #pageable.pageSize + ':' + #pageable.sort", condition = "'report'.equalsIgnoreCase(#type)", sync = true) // Cache only for report type
-    public PagedResponse<AdminUser> getAllUsers(String query, Pageable pageable, String type) {
+    @Cacheable(value = "adminUsersReport", key = "T(java.util.Objects).toString(#query, '') + ':' + #pageable.pageNumber + ':' + #pageable.pageSize + ':' + #pageable.sort", condition = "'report'.equalsIgnoreCase(#type)", sync = true)
+    public PagedResponse<AdminUser> getAllUsers(String query, Pageable pageable, String schemeFilter,String type) {
+        var allSchemes = schemeFilter == null || schemeFilter.isBlank() || schemeFilter.equalsIgnoreCase("all");
+        if(!allSchemes && !general.isValidSchemeId(schemeFilter)) {
+            throw new IllegalStateException("Invalid scheme filter provided");
+        }
         try {
             var normalizedQuery = query == null ? "" : query.trim();
-            var users = normalizedQuery.isEmpty()
+            
+            var users = (normalizedQuery.isEmpty() && allSchemes)
                     ? userRepository.findByRole(Role.GRAHAK, pageable)
-                    : userRepository.findByQueryAndRole(normalizedQuery, Role.GRAHAK, pageable);
+                    : userRepository.findByQueryAndRole(normalizedQuery, schemeFilter, Role.GRAHAK, pageable);
             var mapped = users.map(AdminUser::toAdminUser);
             return PagedResponse.from(mapped, pageable.getPageNumber(), pageable.getPageSize());
         } catch (Exception e) {
             log.error("Error while fetching all users", e);
-            throw new IllegalStateException("Failed to fetch users", e);
+            throw new IllegalStateException("Failed to fetch users");
         }
     }
 

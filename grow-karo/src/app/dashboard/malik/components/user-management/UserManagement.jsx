@@ -24,14 +24,16 @@ const AddBulkUserModal = dynamic(() => import("./AddBulkUserModal"), {
 });
 
 const UserDrawer = dynamic(() => import("./UserDrawer"), {
+  //use professional loading skeleton for this drawer, as it is a large component and takes time to load
   loading: () => (
-    <div className="p-4 text-center text-slate-400">Loading...</div>
+    <div className="p-4 h-7 w-7 z-60 animate-pulse justify-center flex items-center text-center text-slate-400"></div>
   ),
   ssr: false,
 });
 const UserCardList = dynamic(() => import("./UserCardList"), {
+  //use professional loading skeleton for this cardlist, to look like a card is loading, as it is a large component and takes time to load
   loading: () => (
-    <div className="p-4 text-center text-slate-400">Loading...</div>
+    <div className="p-4 h-7 w-7 z-60 animate-pulse justify-center flex items-center text-center text-slate-400"></div>
   ),
   ssr: false,
 });
@@ -58,6 +60,7 @@ export default function UserManagement() {
   const [sortDesc, setSortDesc] = useState(true);
   const [selected, setSelected] = useState(null);
   const [users, setUsers] = useState([]);
+  const [schemes, setSchemes] = useState([]);
   const [showAddUserModal, setShowAddUserModal] = useState(false);
   const [showBulkUserModal, setShowBulkUserModal] = useState(false);
   const [newUserForm, setNewUserForm] = useState(EMPTY_NEW_USER);
@@ -79,7 +82,7 @@ export default function UserManagement() {
         .filter(Boolean) ?? [];
     const lowerQuery = query ? query.toLowerCase() : "";
 
-    let list = users.filter((u) => {
+    return users.filter((u) => {
       const userEmail = u.email?.toLowerCase() ?? "";
 
       // 1. Immediately exclude admin users
@@ -92,29 +95,26 @@ export default function UserManagement() {
         !lowerQuery ||
         u.name?.toLowerCase().includes(lowerQuery) ||
         userEmail.includes(lowerQuery) ||
-        u.id?.toLowerCase().includes(lowerQuery);
+        (u.userId ?? u.id)?.toLowerCase().includes(lowerQuery);
 
-      // 3. Check dropdown filters
+      // Scheme filtering is performed by the paginated API, which has scheme IDs.
       const matchesStatus = statusFilter === "all" || u.status === statusFilter;
-      const matchesScheme = schemeFilter === "all" || u.scheme === schemeFilter;
-      return matchesQuery && matchesStatus && matchesScheme;
+      return matchesQuery && matchesStatus;
     });
-
-    // Sort by join date safely
-    return list.sort((a, b) => {
-      const dateA = new Date(a.joined).getTime();
-      const dateB = new Date(b.joined).getTime();
-      return sortDesc ? dateB - dateA : dateA - dateB;
-    });
-  }, [query, users, statusFilter, schemeFilter, sortDesc]);
+  }, [query, users, statusFilter]);
 
   const fetchAllUser = useCallback(
     async (signal) => {
       setLoading(true);
       try {
-        const res = await fetchAllUsers(debouncedQuery, currentPage, pageSize, {
-          signal,
-        });
+        const res = await fetchAllUsers(
+          debouncedQuery,
+          currentPage,
+          pageSize,
+          schemeFilter,
+          sortDesc,
+          { signal },
+        );
         if (!res || !Array.isArray(res.content)) {
           setUsers([]);
           return;
@@ -125,12 +125,12 @@ export default function UserManagement() {
       } catch (e) {
         if (e.name === "AbortError" || e.name === "CanceledError") return;
         console.warn(e);
-        errorMessage("something went wrong, try later..");
+        // errorMessage("something went wrong, try later..");
       } finally {
         setLoading(false);
       }
     },
-    [currentPage, pageSize, debouncedQuery],
+    [currentPage, pageSize, debouncedQuery, schemeFilter, sortDesc],
   );
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -141,10 +141,11 @@ export default function UserManagement() {
 
   useEffect(() => {
     const controller = new AbortController();
+    // This effect starts the request; fetchAllUser updates loading as part of its lifecycle.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchAllUser(controller.signal);
     return () => controller.abort();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [debouncedQuery, currentPage, pageSize]);
+  }, [fetchAllUser]);
 
   const updateNewUserForm = (event) => {
     const { name, value } = event.target;
@@ -181,7 +182,7 @@ export default function UserManagement() {
       const response = await createManualUser(newUserForm);
       if (!response) {
         return;
-      } 
+      }
 
       setShowAddUserModal(false);
       setNewUserForm(EMPTY_NEW_USER);
@@ -195,7 +196,7 @@ export default function UserManagement() {
   };
 
   return (
-    <div className="min-h-screen bg-inherit font-sans md:zoom-[0.9]">
+    <div className={`min-h-screen bg-inherit font-sans md:zoom-[0.9] ${loading ? "cursor-wait" : ""}`}>
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap');
         .font-sans { font-family: 'Inter', ui-sans-serif, system-ui, sans-serif; }
@@ -204,16 +205,26 @@ export default function UserManagement() {
       <div className="mx-auto max-w-6xl">
         <Toolbar
           query={query}
-          onQueryChange={setQuery}
+          onQueryChange={(value) => {
+            setQuery(value);
+            setCurrentPage(1);
+          }}
           statusFilter={statusFilter}
           onStatusChange={setStatusFilter}
           schemeFilter={schemeFilter}
-          onSchemeChange={setSchemeFilter}
+          onSchemeChange={(value) => {
+            setSchemeFilter(value);
+            setCurrentPage(1);
+          }}
           sortDesc={sortDesc}
-          onToggleSort={() => setSortDesc((v) => !v)}
+          onToggleSort={() => {
+            setSortDesc((value) => !value);
+            setCurrentPage(1);
+          }}
           onAddUserClick={() => setShowAddUserModal(true)}
           onAddBulkUserClick={() => setShowBulkUserModal(true)}
           loading={loading}
+          schemes={schemes}
         />
 
         {/* <p className="mb-3 text-sm text-slate-400">
@@ -259,6 +270,8 @@ export default function UserManagement() {
           await fetchAllUser();
           setSelected(null);
         }}
+        schemes={schemes}
+        setSchemes={setSchemes}
       />
     </div>
   );

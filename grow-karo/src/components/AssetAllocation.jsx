@@ -160,7 +160,11 @@ export default function AssetAllocation() {
       setSchemeLoading(false);
       setSchemeError(null);
     } else {
-      getTop5SchemesData();
+      setTimeout(() => {
+        if (isMounted) setSchemeLoading(true);
+         getTop5SchemesData();
+      }, 1000);   //call api after 500ms delay to avoid unnecessary api calls on page load
+     
     }
 
     return () => {

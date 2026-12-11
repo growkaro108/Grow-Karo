@@ -110,11 +110,15 @@ export default function Reports() {
   const fetchPromiseRef = useRef(null);
   const hasLoadedRef = useRef(false);
 
-  const fetchUsers = useCallback(async () => {
+ const fetchUsers = useCallback(async () => {
     if (fetchPromiseRef.current) return fetchPromiseRef.current;
 
     const fetchPromise = (async () => {
-      const firstPage = await fetchAllUsersApi("", 1, PAGE_SIZE,"report");
+      // Single place for the API arguments so page 1 and pages 2..N can't drift apart.
+      const requestPage = (pageNumber) =>
+        fetchAllUsersApi("", pageNumber, PAGE_SIZE, "all", true, "report");
+
+      const firstPage = await requestPage(1);
       if (
         firstPage?.status !== "success" ||
         !Array.isArray(firstPage.data?.content)
@@ -134,61 +138,39 @@ export default function Reports() {
       }
 
       const totalPages = Math.ceil(totalElements / PAGE_SIZE);
-      const records = validateReportPage(
-        firstPage,
-        1,
-        totalElements,
-        totalPages,
-      );
-      const expectedFirstPageRecords = Math.min(PAGE_SIZE, totalElements);
-      if (records.length !== expectedFirstPageRecords) {
-        throw new Error(
-          `Report page 1 returned ${records.length} records; expected ${expectedFirstPageRecords}. Check the API page-size configuration and try again.`,
-        );
-      }
 
-      const allRecords = [...records];
-      for (
-        let firstPageInBatch = 2;
-        firstPageInBatch <= totalPages;
-        firstPageInBatch += REPORT_PAGE_BATCH_SIZE
-      ) {
-        const lastPageInBatch = Math.min(
-          firstPageInBatch + REPORT_PAGE_BATCH_SIZE - 1,
+      // Fetch (or reuse) one page, then validate it and check its record count.
+      const loadPage = async (pageNumber, prefetchedResponse) => {
+        const response = prefetchedResponse ?? (await requestPage(pageNumber));
+        const pageRecords = validateReportPage(
+          response,
+          pageNumber,
+          totalElements,
           totalPages,
         );
-        const responses = await Promise.all(
-          Array.from(
-            { length: lastPageInBatch - firstPageInBatch + 1 },
-            (_, index) => {
-              const pageNumber = firstPageInBatch + index;
-              return fetchAllUsersApi("", pageNumber, PAGE_SIZE,"report").then(
-                (response) => ({
-                  pageNumber,
-                  records: validateReportPage(
-                    response,
-                    pageNumber,
-                    totalElements,
-                    totalPages,
-                  ),
-                }),
-              );
-            },
-          ),
+        const expected = Math.min(
+          PAGE_SIZE,
+          totalElements - (pageNumber - 1) * PAGE_SIZE,
         );
-        responses.forEach(({ records: pageRecords, pageNumber }) => {
-          const expectedPageRecords = Math.min(
-            PAGE_SIZE,
-            totalElements - (pageNumber - 1) * PAGE_SIZE,
+        if (pageRecords.length !== expected) {
+          throw new Error(
+            `Report page ${pageNumber} returned ${pageRecords.length} records; expected ${expected}. Refresh and try again.`,
           );
-          if (pageRecords.length !== expectedPageRecords) {
-            throw new Error(
-              `Report page ${pageNumber} returned ${pageRecords.length} records; expected ${expectedPageRecords}. Refresh and try again.`,
-            );
-          }
-          allRecords.push(...pageRecords);
-        });
-      }
+        }
+        return pageRecords;
+      };
+
+      // Page 1 is already loaded; request pages 2..N all at once.
+      // Promise.all keeps results in input order, so records stay sorted by page.
+      const remainingPages = Array.from(
+        { length: Math.max(totalPages - 1, 0) },
+        (_, index) => index + 2,
+      );
+      const pages = await Promise.all([
+        loadPage(1, firstPage),
+        ...remainingPages.map((pageNumber) => loadPage(pageNumber)),
+      ]);
+      const allRecords = pages.flat();
 
       if (allRecords.length !== totalElements) {
         throw new Error(
@@ -218,6 +200,45 @@ export default function Reports() {
       }
     }
   }, []);
+
+
+/* ------------------------------------------------------------------
+   OPTIONAL: cap concurrency (use if MAX_REPORT_USERS / PAGE_SIZE is large,
+   e.g. 30+ pages, and you don't want to hit the server with them all at once).
+   Still uses Promise.all, but a few workers pull pages from a shared queue,
+   so a slow page never blocks the next one the way fixed batches do.
+
+   Put this helper above the component:
+------------------------------------------------------------------- */
+async function mapWithConcurrency(items, limit, worker) {
+  const results = new Array(items.length);
+  let next = 0;
+  let failed = false;
+  await Promise.all(
+    Array.from({ length: Math.min(limit, items.length) }, async () => {
+      while (!failed && next < items.length) {
+        const index = next++;
+        try {
+          results[index] = await worker(items[index]);
+        } catch (error) {
+          failed = true; // stop the other workers from starting new pages
+          throw error;
+        }
+      }
+    }),
+  );
+  return results;
+}
+
+/* ...then in fetchUsers replace the Promise.all([...]) block with:
+
+      const remainingPageRecords = await mapWithConcurrency(
+        remainingPages,
+        REPORT_PAGE_BATCH_SIZE, // reuse your existing constant as the concurrency limit
+        (pageNumber) => loadPage(pageNumber),
+      );
+      const allRecords = [await loadPage(1, firstPage), ...remainingPageRecords].flat();
+*/
 
   const loadUsers = useCallback(async () => {
     const requestId = ++requestSequence.current;

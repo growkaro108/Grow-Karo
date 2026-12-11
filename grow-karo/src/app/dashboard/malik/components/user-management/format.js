@@ -354,7 +354,7 @@ const daysInCalendarMonth = (year, month1Indexed) =>
 export const tenureBetweenDates = (enrollmentDate, maturityDate) => {
   const start = parseDate(enrollmentDate);
   const end = parseDate(maturityDate);
-  console.log(enrollmentDate, maturityDate);
+  // console.log(enrollmentDate, maturityDate);
 
   if (!start || !end) return "--";
   if (end < start) return "0 days";

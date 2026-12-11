@@ -382,10 +382,16 @@ const buildQuarterlyProfitLedger = (
 /* ------------------------------------------------------------------ */
 /* Main component                                                      */
 /* ------------------------------------------------------------------ */
-export default function UserDrawer({ user, onClose, onSaved }) {
+export default function UserDrawer({
+  user,
+  onClose,
+  onSaved,
+  schemes,
+  setSchemes,
+}) {
   const [viewingBond, setViewingBond] = useState(null);
   const [viewUserDetails, setViewUserDetails] = useState(null);
-  const [schemes, setSchemes] = useState([]);
+
   const [nominees, setNominees] = useState([]);
   const [profileEditOpen, setProfileEditOpen] = useState(false);
   const [profileSaving, setProfileSaving] = useState(false);
@@ -562,7 +568,7 @@ export default function UserDrawer({ user, onClose, onSaved }) {
   );
 
   const selectedScheme = useMemo(
-    () => schemes.find((s) => s.schemeId === form.schemeId),
+    () => schemes?.find((s) => s.schemeId === form.schemeId),
     [schemes, form.schemeId],
   );
 
@@ -570,7 +576,7 @@ export default function UserDrawer({ user, onClose, onSaved }) {
 
   /* ------------------------- add / edit form logic ------------------------- */
   const resetForm = () => {
-    const first = schemes[0];
+    const first = schemes?.[0];
     setForm({
       ...emptyForm(first?.schemeId ?? ""),
       profitPercentage: usesCustomMonthlyTerms(first)
@@ -968,7 +974,11 @@ export default function UserDrawer({ user, onClose, onSaved }) {
       paidAmount:
         selectedScheme?.planType === "DAILY_DEPOSIT"
           ? form.dailyDepositLedger.reduce(
-              (total, deposit) => total + (deposit.accepted === false ? 0 : Number(deposit.depositAmount || 0)),
+              (total, deposit) =>
+                total +
+                (deposit.accepted === false
+                  ? 0
+                  : Number(deposit.depositAmount || 0)),
               0,
             )
           : selectedScheme?.planType === "SIP"
@@ -1027,7 +1037,8 @@ export default function UserDrawer({ user, onClose, onSaved }) {
                         depositDate: deposit.depositDate,
                         depositAmount: Number(deposit.depositAmount),
                         paymentMode: deposit.paymentMode || null,
-                        transactionReference: deposit.transactionReference || null,
+                        transactionReference:
+                          deposit.transactionReference || null,
                         proofUrl: deposit.proofUrl || null,
                       })),
                   }

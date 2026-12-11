@@ -120,7 +120,7 @@ function CertificateLightbox({ bond, userName, userData, scheme, onClose }) {
       role="dialog"
       aria-modal="true"
       aria-label="Bond certificate"
-      className="fixed inset-0 z-60 mt-16 flex items-center justify-center p-4 sm:p-8"
+      className="fixed inset-0 z-60  flex items-center justify-center p-1 sm:p-2"
     >
       {POP_IN_STYLE}
       <div
@@ -129,7 +129,7 @@ function CertificateLightbox({ bond, userName, userData, scheme, onClose }) {
         onClick={onClose}
       />
 
-      <div className="relative w-full max-w-2xl animate-[popIn_.2s_ease-out]">
+      <div className="relative w-full max-w-3xl animate-[popIn_.2s_ease-out]">
         <div className="absolute -top-11 right-0 flex items-center gap-2">
           {hasUploadedImage && (
             <div className="flex items-center rounded-lg border border-slate-700 bg-slate-900/90 p-1 text-xs">

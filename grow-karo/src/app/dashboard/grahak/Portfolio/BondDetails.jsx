@@ -121,7 +121,7 @@ export default function BondDetails({
 
   useEffect(() => {
     if (schemes?.length === 0) {
-      getAllSchemes();
+      getAllSchemes("public");
     }
   }, [getAllSchemes, schemes?.length]);
 

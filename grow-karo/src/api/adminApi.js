@@ -277,13 +277,19 @@ export async function triggerEssentialNotification(payload) {
   });
 }
 
-export async function fetchAllUsersApi(query, page, size,type) {
-  if (!type) {
-    type = "general"; // Default to "general" if type is not provided
-  } 
-  return await apiRequest(
-    `${END_POINT}user/all?page=${page}&size=${size}&query=${query}&type=${type}`,
-  );
+export async function fetchAllUsersApi(
+  query,
+  page,
+  size,
+  schemeFilter = "all",
+  newestFirst = true,
+  type = "general",
+  options = {},
+) {
+  return apiRequest(`${END_POINT}user/all`, {
+    params: { page, size, query, schemeFilter, newestFirst, type },
+    ...options,
+  });
 }
 
 export async function getAllIssuesApi(status, page, size) {

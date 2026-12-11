@@ -62,11 +62,11 @@ public class RedisConfig {
                 return RedisCacheManager.builder(connectionFactory)
                                 .cacheDefaults(cacheConfiguration)
                                 .withCacheConfiguration("homeGraph",
-                                                cacheConfiguration.entryTtl(Duration.ofMinutes(2)))
+                                                cacheConfiguration.entryTtl(Duration.ofMinutes(30)))
                                 .withCacheConfiguration("verificationTasks",
                                                 cacheConfiguration.entryTtl(Duration.ofSeconds(15)))
                                 .withCacheConfiguration("verificationTaskOptions",
-                                                cacheConfiguration.entryTtl(Duration.ofMinutes(2)))
+                                                cacheConfiguration.entryTtl(Duration.ofMinutes(30)))
                                 .build();
         }
 }

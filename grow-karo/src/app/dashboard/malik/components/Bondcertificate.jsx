@@ -481,7 +481,7 @@ const BondCertificate = forwardRef(function BondCertificate(
             Mob No. - {user.phone || bond.mobileNo || ""}
           </text>
           <text x={431} y={147} textAnchor="end" fontSize={7.6}>
-            S. No. - {bond.userSchemeId || bond.id || ""}
+            S. No. - {bond.bondNumber || bond.userSchemeId || bond.id || ""}
           </text>
         </>
       )}

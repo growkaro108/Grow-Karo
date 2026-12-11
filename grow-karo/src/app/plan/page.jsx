@@ -56,7 +56,7 @@ export default function Plans({ initialPlans = EMPTY_ARRAY }) {
   useEffect(() => {
     let isMounted = true;
     if (schemes?.length === 0) {
-      getAllSchemes();
+      getAllSchemes("public");
     }
 
     const getAllEnrolledScheme = async (userId) => {
@@ -76,7 +76,7 @@ export default function Plans({ initialPlans = EMPTY_ARRAY }) {
       }
     };
 
-    getAllSchemes();
+    getAllSchemes("public");
     if (authUser?.id) {
       getAllEnrolledScheme(authUser.id);
     }

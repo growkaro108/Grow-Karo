@@ -129,19 +129,19 @@ export const UserProvider = ({ children }) => {
     }
   }, [authUser]);
 
-  const getAllSchemes = useCallback(async () => {
+  const getAllSchemes = useCallback(async (category) => {
     try {
       // console.log("scheme fetched from context");
-      const storedSchemes = storage.getWithTTL("schemes", null, "session");
+      const storedSchemes = storage.getWithTTL(`schemes:${category}`, null, "session");
       if (storedSchemes) {
         setSchemes(storedSchemes);
         return;
       }
       showLoader("Getting best scheme for you...");
-      const response = await getAllPlans("public");
+      const response = await getAllPlans(category);
       // console.log("Api called")
       if (response.status === "success") {
-        storage.setWithTTL("schemes", response.data, "session", 60);
+        storage.setWithTTL(`schemes:${category}`, response.data, "session", 60);
         setSchemes(response.data ?? []);
 
       } else {

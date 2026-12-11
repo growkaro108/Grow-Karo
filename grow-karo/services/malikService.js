@@ -207,8 +207,22 @@ export async function sendCredentials(payload) {
   return true;
 }
 
-export async function fetchAllUsers(query, page, size) {
-  const response = await fetchAllUsersApi(query, page, size);
+export async function fetchAllUsers(
+  query,
+  page,
+  size,
+  schemeFilter,
+  newestFirst,
+  options = {},
+) {
+  const response = await fetchAllUsersApi(
+    query,
+    page,
+    size,
+    schemeFilter,
+    newestFirst,
+    options,
+  );
   if (response.status !== "success") {
     allRounderMessage(response);
     return null;

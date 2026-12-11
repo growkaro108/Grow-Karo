@@ -141,9 +141,12 @@ public class UserAPIService {
             // User u =userRepository.findByEmail("wv9304@gmail.com").orElse(null);
             // return u != null ? u.hashCode() : "User not found";
             // taskScheduler.notifyForSchemeMatured();
-            return general.getDistinctSchemeCategories();
+            // return general.getDistinctSchemeCategories();
             // return "Test API executed successfully";
             // return Math.floorDiv(var, 30);
+
+          return  userRepository.findByQueryAndRole(
+                    "", "all", Role.GRAHAK, PageRequest.of(0, 10, Sort.by(Sort.Direction.DESC, "updatedAt")));
         } catch (Exception e) {
             log.error("Failed to set user status active", e.getLocalizedMessage());
             return e.getMessage();

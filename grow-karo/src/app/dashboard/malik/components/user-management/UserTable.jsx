@@ -3,7 +3,7 @@ import { ChevronRight } from "lucide-react";
 import StatusPill from "./StatusPill";
 import { currency, initials } from "./format";
 import TablePagination from "@/components/TablePagination";
-import { caluculateTotalInvestedAmount} from "../../utils";
+import { caluculateTotalInvestedAmount } from "../../utils";
 
 export default function UserTable({
   users,
@@ -16,21 +16,26 @@ export default function UserTable({
   loading,
 }) {
   return (
-    <div className="hidden overflow-hidden rounded-2xl border border-slate-800 bg-[#111827] shadow-lg shadow-black/20 sm:block">
-      <table className="w-full text-left">
+    <div
+      className="hidden overflow-hidden rounded-2xl border border-slate-800 bg-[#111827] shadow-lg shadow-black/20 sm:block "
+      title={loading ? "Loading users..." : ""}
+    >
+      <table className={`w-full text-left ${loading ? "cursor-wait" : ""}`}>
         <thead>
-          <tr className="border-b border-slate-800 bg-white/2 text-xs uppercase tracking-wide text-slate-500">
+          <tr
+            className={`border-b border-slate-800 bg-white/2 text-xs uppercase tracking-wide text-slate-500 ${loading ? "animate-pulse" : ""}`}
+          >
             <th className="px-5 py-3 font-medium">User</th>
             <th className="px-5 py-3 font-medium">Scheme</th>
             <th className="px-5 py-3 font-medium">Bonds</th>
             <th className="px-5 py-3 font-medium">Status</th>
-            <th className="px-5 py-3 font-medium">Joined</th>
+            <th className="px-5 py-3 font-medium">Register On</th>
             <th className="px-5 py-3 font-medium">Total invested</th>
             <th className="px-5 py-3" />
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-800">
-          {!loading && users.map((u) => (
+          {users.map((u) => (
             <tr
               key={u.userId}
               onClick={() => onSelect(u)}
@@ -65,7 +70,9 @@ export default function UserTable({
                 {/* {dateFmt(u.maturityDate)} */}
               </td>
               <td className="px-5 py-3.5 text-sm text-slate-500">
-                {u.enrolledSchemes.length > 0 ? currency(caluculateTotalInvestedAmount(u)) : "0"}
+                {u.enrolledSchemes.length > 0
+                  ? currency(caluculateTotalInvestedAmount(u))
+                  : "0"}
                 {/* {dateFmt(u.maturityDate)} */}
               </td>
               <td className="px-5 py-3.5 text-right">
@@ -76,17 +83,18 @@ export default function UserTable({
         </tbody>
       </table>
 
-
-      {(loading || users.length === 0) && (
+      {users.length === 0 && (
         <div className="px-5 py-14 text-center text-sm text-slate-500">
-          {loading ? (
+          {/* {loading ? (
             <div className="flex items-center justify-center gap-2">
               <span className="inline-block animate-spin border-t-2 border-r-2 border-slate-300 h-4 w-4 rounded-full"></span>
               <span>Loading users...</span>
             </div>
-          ) : (
-            "No users match these filters. Try adjusting your search."
-          )}
+          ) : ( */}
+          {loading
+            ? "Retrieving user records, please wait..."
+            : "No users match the selected criteria. Please refine your search or filter settings."}
+          {/* )} */}
         </div>
       )}
 
