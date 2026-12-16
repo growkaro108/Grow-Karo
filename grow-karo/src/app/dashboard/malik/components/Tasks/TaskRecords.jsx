@@ -15,6 +15,7 @@ import {
 import { resolveMediaUrl } from "@/api/apiClient";
 import { formatDate } from "./taskConstants";
 import StatusPill from "./StatusPill";
+import { currency } from "../user-management/format";
 
 const PAGE_SIZES = [5, 10, 15, 25, 50, 100];
 
@@ -299,6 +300,7 @@ export default function TaskRecords({
                   const busy = savingId === record.id;
                   const canReview =
                     isEmployee &&
+                    task.status !== "PAUSED" &&
                     ["UNVERIFIED", "REVERIFY"].includes(record.state);
                   const canResolve = !isEmployee && record.state === "FLAGGED";
 
@@ -361,8 +363,8 @@ export default function TaskRecords({
                           </span>
                         )}
                         {record.amount && (
-                          <p className="mt-1.5 inline-block rounded-md bg-emerald-800 px-2 py-0.5 text-[11px] text-slate-400">
-                           ₹ {record.amount || 0} 
+                          <p className="ml-1 mt-1.5 inline-block rounded-md bg-slate-700 px-2 py-0.5 text-[11px] text-green-500 font-medium">
+                           {currency(record.amount) || 0} 
                           </p>
                         )}
                       </td>
@@ -474,7 +476,9 @@ export default function TaskRecords({
                           </ActionButton>
                         ) : (
                           <span className="text-xs text-slate-600">
-                            No action needed
+                            {isEmployee && task.status === "PAUSED"
+                              ? "Task is paused"
+                              : "No action needed"}
                           </span>
                         )}
                       </td>

@@ -18,6 +18,27 @@ export async function createVerificationTask(payload) {
   });
 }
 
+export async function updateVerificationTask(taskId, payload) {
+  return apiRequest(`${END_POINT}tasks/${encodeURIComponent(taskId)}`, {
+    method: "PUT",
+    body: payload,
+  });
+}
+
+export async function pauseVerificationTask(taskId) {
+  return apiRequest(
+    `${END_POINT}tasks/${encodeURIComponent(taskId)}/pause`,
+    { method: "PATCH" },
+  );
+}
+
+export async function resumeVerificationTask(taskId) {
+  return apiRequest(
+    `${END_POINT}tasks/${encodeURIComponent(taskId)}/resume`,
+    { method: "PATCH" },
+  );
+}
+
 export async function fetchVerificationTaskRecords(taskId, {
   page = 0,
   size = 50,

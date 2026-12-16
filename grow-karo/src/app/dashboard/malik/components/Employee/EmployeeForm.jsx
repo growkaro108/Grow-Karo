@@ -22,6 +22,13 @@ function currentLocalDateTime() {
   now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
   return now.toISOString().slice(0, 16);
 }
+const TITLE_SUGGESTIONS = [
+  "Manager",
+  "Senior Manager",
+  "Product Manager",
+  "Engineering Manager",
+  "Operations Manager",
+];
 
 const inputBase =
   "peer w-full rounded-xl border border-slate-700/80 bg-slate-950/70 py-2.5 pl-10 pr-3 text-sm text-slate-100 " +
@@ -156,13 +163,21 @@ export default function EmployeeForm({
             </Field>
             <Field label="Job title" icon={Briefcase} hint="e.g. Manager">
               {(id) => (
-                <input
-                  id={id}
-                  placeholder="manager"
-                  value={form.title}
-                  onChange={update("title")}
-                  className={inputBase}
-                />
+                <>
+                  <input
+                    id={id}
+                    list={`${id}-suggestions`}
+                    placeholder="manager"
+                    value={form.title}
+                    onChange={update("title")}
+                    className={inputBase}
+                  />
+                  <datalist id={`${id}-suggestions`}>
+                    {TITLE_SUGGESTIONS.map((role) => (
+                      <option key={role} value={role} />
+                    ))}
+                  </datalist>
+                </>
               )}
             </Field>
           </div>
@@ -373,11 +388,7 @@ export default function EmployeeForm({
           ) : (
             <UserPlus size={16} />
           )}
-          {saving
-            ? "Saving..."
-            : editingId
-            ? "Save changes"
-            : "Create account"}
+          {saving ? "Saving..." : editingId ? "Save changes" : "Create account"}
         </button>
       </div>
     </form>

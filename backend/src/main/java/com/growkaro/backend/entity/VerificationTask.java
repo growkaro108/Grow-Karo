@@ -2,6 +2,8 @@ package com.growkaro.backend.entity;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 
 import com.growkaro.backend.enums.VerificationTaskCategory;
 import com.growkaro.backend.enums.VerificationTaskScopeType;
@@ -73,10 +75,13 @@ public class VerificationTask {
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
+    @Column(name = "is_paused", nullable = false)
+    private boolean paused;
+
     @PrePersist
     void onCreate() {
         if (id == null || id.isBlank()) {
-            id = java.util.UUID.randomUUID().toString();
+            id  = "GKTID"+ LocalDateTime.now(ZoneId.of("Asia/Kolkata")).format(DateTimeFormatter.ofPattern("yyyyMMddHHmmss"));
         }
         if (createdAt == null) {
             createdAt = LocalDateTime.now();

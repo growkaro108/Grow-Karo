@@ -43,7 +43,7 @@ export default function CreateTaskForm({
   }, [options.schemes]);
 
   const scopeOptions =
-    form.scopeType === "SCHEME" ? options.schemes ?? [] : categories;
+    form.scopeType === "SCHEME" ? isDepositTask ? options.schemes?.filter((scheme) => scheme.category === "DAILY") || [] : options.schemes ?? [] : categories;
   const update = (key, value) =>
     setForm((current) => ({ ...current, [key]: value }));
 

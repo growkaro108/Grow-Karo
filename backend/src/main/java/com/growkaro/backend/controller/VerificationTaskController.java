@@ -6,8 +6,10 @@ import org.springframework.http.MediaType;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestPart;
@@ -21,6 +23,7 @@ import com.growkaro.backend.DTO.VerificationTaskNotificationView;
 import com.growkaro.backend.DTO.VerificationTaskOptions;
 import com.growkaro.backend.DTO.VerificationTaskRecordView;
 import com.growkaro.backend.DTO.VerificationTaskRequest;
+import com.growkaro.backend.DTO.VerificationTaskUpdateRequest;
 import com.growkaro.backend.DTO.VerificationTaskView;
 import com.growkaro.backend.DTO.PagedResponse;
 import com.growkaro.backend.security.UserPrincipal;
@@ -56,6 +59,28 @@ public class VerificationTaskController {
             @AuthenticationPrincipal UserPrincipal actor,
             @RequestBody VerificationTaskRequest request) {
         return verificationTaskService.createTask(actor, request);
+    }
+
+    @PutMapping("/{taskId}")
+    public VerificationTaskView updateTask(
+            @AuthenticationPrincipal UserPrincipal actor,
+            @PathVariable String taskId,
+            @RequestBody VerificationTaskUpdateRequest request) {
+        return verificationTaskService.updateTask(actor, taskId, request);
+    }
+
+    @PatchMapping("/{taskId}/pause")
+    public VerificationTaskView pauseTask(
+            @AuthenticationPrincipal UserPrincipal actor,
+            @PathVariable String taskId) {
+        return verificationTaskService.setTaskPaused(actor, taskId, true);
+    }
+
+    @PatchMapping("/{taskId}/resume")
+    public VerificationTaskView resumeTask(
+            @AuthenticationPrincipal UserPrincipal actor,
+            @PathVariable String taskId) {
+        return verificationTaskService.setTaskPaused(actor, taskId, false);
     }
 
     @GetMapping("/{taskId}/records")

@@ -28,9 +28,10 @@ public record VerificationTaskView(
 
     public static VerificationTaskView from(VerificationTask task, long total, long verified, long flagged,
             long pending) {
-        String status = flagged > 0 ? "ESCALATED"
-                : pending == total ? "PENDING"
-                        : pending > 0 ? "IN_PROGRESS" : "COMPLETED";
+        String status = task.isPaused() ? "PAUSED"
+                : flagged > 0 ? "ESCALATED"
+                        : pending == total ? "PENDING"
+                                : pending > 0 ? "IN_PROGRESS" : "COMPLETED";
         return new VerificationTaskView(
                 task.getId(),
                 task.getCategory().name(),

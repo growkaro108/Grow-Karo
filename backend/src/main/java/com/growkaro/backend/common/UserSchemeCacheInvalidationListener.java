@@ -30,6 +30,13 @@ public class UserSchemeCacheInvalidationListener {
     }
 
     @PostPersist
+    public void publishEventsWhenCreated(UserScheme userScheme) {
+        if (Boolean.TRUE.equals(userScheme.getIsApproved())) {
+            publishInvalidation(userScheme);
+        }
+        publishTaskSync(userScheme);
+    }
+
     @PostRemove
     public void publishInvalidationWhenIncluded(UserScheme userScheme) {
         if (Boolean.TRUE.equals(userScheme.getIsApproved())) {
@@ -37,8 +44,13 @@ public class UserSchemeCacheInvalidationListener {
         }
     }
 
+    private void publishTaskSync(UserScheme userScheme) {
+        eventPublisher.publishEvent(new UserSchemeTaskSyncEvent(userScheme.getUserSchemeId()));
+    }
+
     @PostUpdate
     public void publishInvalidationWhenGraphValuesChange(UserScheme userScheme) {
+        publishTaskSync(userScheme);
         if (userScheme.homeGraphValuesChanged()) {
             publishInvalidation(userScheme);
         }

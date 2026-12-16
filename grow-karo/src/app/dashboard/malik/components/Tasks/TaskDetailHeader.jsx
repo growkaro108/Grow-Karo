@@ -1,8 +1,15 @@
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Pause, Pencil, Play } from "lucide-react";
 import { CATEGORY_LABELS, formatDate } from "./taskConstants";
 import StatusPill from "./StatusPill";
 
-export default function TaskDetailHeader({ task, isEmployee, onBack }) {
+export default function TaskDetailHeader({
+  task,
+  isEmployee,
+  onBack,
+  onEdit,
+  onTogglePause,
+  taskActionSaving,
+}) {
   return (
     <>
       <button
@@ -40,12 +47,36 @@ export default function TaskDetailHeader({ task, isEmployee, onBack }) {
               </p>
             )}
           </div>
-          <div className="text-right text-xs text-slate-400">
+          <div className="flex flex-col items-end gap-3 text-right text-xs text-slate-400">
             <p>
               {task.verifiedCount} verified / {task.flaggedCount} flagged /{" "}
               {task.totalRecords} total
             </p>
             <p className="mt-1">{task.pendingCount} records still need review</p>
+            {!isEmployee && (
+              <div className="flex flex-wrap justify-end gap-2">
+                <button
+                  type="button"
+                  disabled={taskActionSaving}
+                  onClick={onEdit}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-2 text-xs text-slate-200 hover:bg-slate-800 disabled:opacity-50"
+                >
+                  <Pencil size={14} /> Update
+                </button>
+                <button
+                  type="button"
+                  disabled={taskActionSaving}
+                  onClick={onTogglePause}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-amber-800 px-3 py-2 text-xs text-amber-200 hover:bg-amber-950/50 disabled:opacity-50"
+                >
+                  {task.status === "PAUSED" ? (
+                    <><Play size={14} /> Resume</>
+                  ) : (
+                    <><Pause size={14} /> Pause</>
+                  )}
+                </button>
+              </div>
+            )}
           </div>
         </div>
         <div className="mt-4 rounded-lg border border-slate-800 bg-slate-950/50 p-3">

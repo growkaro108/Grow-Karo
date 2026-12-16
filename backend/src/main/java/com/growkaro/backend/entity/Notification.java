@@ -99,6 +99,7 @@ public class Notification {
         TASK_ASSIGNED,
         TASK_FLAGGED,
         TASK_RESOLVED,
+        TASK_RECORDS_ADDED,
         INFO
     }
 

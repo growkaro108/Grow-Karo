@@ -33,6 +33,7 @@ CHECK (action_type IN (
 		  'TASK_ASSIGNED',
         'TASK_FLAGGED',
         'TASK_RESOLVED',
+        'TASK_RECORDS_ADDED',
         'INFO'
 ));
 
@@ -70,6 +71,7 @@ CHECK (action_type IN (
 		  'TASK_ASSIGNED',
         'TASK_FLAGGED',
         'TASK_RESOLVED',
+        'TASK_RECORDS_ADDED',
         'INFO'
 ));
 

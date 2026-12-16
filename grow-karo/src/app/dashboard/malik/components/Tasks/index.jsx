@@ -9,7 +9,10 @@ import {
   fetchVerificationTaskRecords,
   fetchVerificationTasks,
   flagVerificationTaskRecord,
+  pauseVerificationTask,
   resolveVerificationTaskRecord,
+  resumeVerificationTask,
+  updateVerificationTask,
   verifyVerificationTaskRecord,
 } from "@/api/adminApi";
 import dynamic from "next/dynamic";
@@ -82,6 +85,14 @@ const TaskRecords = dynamic(() => import("./TaskRecords"), {
     </div>
   ),
 });
+const UpdateTaskForm = dynamic(() => import("./UpdateTaskForm"), {
+  loading: () => (
+    <div className="rounded-lg border border-slate-700/50 bg-slate-950/50 p-4 text-sm text-slate-400">
+      <div className="h-4 w-full animate-pulse rounded bg-slate-800" />
+      <div className="mt-2 h-4 w-3/4 animate-pulse rounded bg-slate-800" />
+    </div>
+  ),
+});
 
 const EMPTY_RECORD_PAGE = {
   content: [],
@@ -111,10 +122,12 @@ export default function TasksTab({ isEmployee = false }) {
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [dialog, setDialog] = useState(null);
   const [createOpen, setCreateOpen] = useState(false);
+  const [updateOpen, setUpdateOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [recordsLoading, setRecordsLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [savingId, setSavingId] = useState("");
+  const [taskActionSaving, setTaskActionSaving] = useState(false);
   const [error, setError] = useState("");
   const selectedTaskIdRef = useRef(selectedTaskId);
 
@@ -285,6 +298,44 @@ export default function TasksTab({ isEmployee = false }) {
     }
   };
 
+  const submitUpdate = async (payload) => {
+    if (!selectedTask) return;
+    setTaskActionSaving(true);
+    setError("");
+    try {
+      await updateVerificationTask(selectedTask.id, payload);
+      setUpdateOpen(false);
+      await loadData(false, false);
+      successMessage("Task updated successfully.");
+    } catch (saveError) {
+      setError(saveError.message || "Could not update this task.");
+      errorMessage(saveError.message || "Could not update this task.");
+    } finally {
+      setTaskActionSaving(false);
+    }
+  };
+
+  const toggleTaskPause = async () => {
+    if (!selectedTask) return;
+    setTaskActionSaving(true);
+    setError("");
+    try {
+      if (selectedTask.status === "PAUSED") {
+        await resumeVerificationTask(selectedTask.id);
+        successMessage("Task resumed.");
+      } else {
+        await pauseVerificationTask(selectedTask.id);
+        successMessage("Task paused.");
+      }
+      await loadData(false, false);
+    } catch (saveError) {
+      setError(saveError.message || "Could not change this task's status.");
+      errorMessage(saveError.message || "Could not change this task's status.");
+    } finally {
+      setTaskActionSaving(false);
+    }
+  };
+
   const submitAction = async (payload) => {
     if (!dialog || !selectedTask) return;
     setSavingId(dialog.record.id);
@@ -399,12 +450,26 @@ export default function TasksTab({ isEmployee = false }) {
           <TaskDetailHeader
             task={selectedTask}
             isEmployee={isEmployee}
+            onEdit={() => setUpdateOpen(true)}
+            onTogglePause={toggleTaskPause}
+            taskActionSaving={taskActionSaving}
             onBack={() => {
               setSelectedTaskId("");
               setRecords(EMPTY_RECORD_PAGE);
               setRecordsLoading(false);
+              setUpdateOpen(false);
             }}
           />
+          {!isEmployee && updateOpen && (
+            <UpdateTaskForm
+              key={selectedTask.id}
+              task={selectedTask}
+              options={options}
+              saving={taskActionSaving}
+              onCancel={() => setUpdateOpen(false)}
+              onSubmit={submitUpdate}
+            />
+          )}
           {dialog && (
             <TaskActionDialog
               action={dialog.type}

@@ -1,6 +1,8 @@
 package com.growkaro.backend.entity;
 
 import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -58,7 +60,9 @@ public class VerificationTaskAudit {
     @PrePersist
     void onCreate() {
         if (id == null || id.isBlank()) {
-            id = java.util.UUID.randomUUID().toString();
+            id = "GKTAID" + LocalDateTime.now(ZoneId.of("Asia/Kolkata"))
+                    .format(DateTimeFormatter.ofPattern("yyyyMMddHHmmssSSS"));
+
         }
         if (occurredAt == null) {
             occurredAt = LocalDateTime.now();

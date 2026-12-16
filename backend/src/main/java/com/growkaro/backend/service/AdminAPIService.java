@@ -1909,15 +1909,16 @@ public class AdminAPIService {
     }
 
     @Transactional(readOnly = true)
-    @Cacheable(value = "adminUsersReport", key = "T(java.util.Objects).toString(#query, '') + ':' + #pageable.pageNumber + ':' + #pageable.pageSize + ':' + #pageable.sort", condition = "'report'.equalsIgnoreCase(#type)", sync = true)
-    public PagedResponse<AdminUser> getAllUsers(String query, Pageable pageable, String schemeFilter,String type) {
+    @Cacheable(value = "adminUsersReport", key = "#pageable != null ? (T(java.util.Objects).toString(#query, '') + ':' + T(java.util.Objects).toString(#schemeFilter, '') + ':' + #pageable.pageNumber + ':' + #pageable.pageSize + ':' + #pageable.sort) : (T(java.util.Objects).toString(#query, '') + ':' + T(java.util.Objects).toString(#schemeFilter, ''))", condition = "'report'.equalsIgnoreCase(#type) && (#query == null || #query.trim().isEmpty())", sync = true)
+    public PagedResponse<AdminUser> getAllUsers(String query, Pageable pageable, String schemeFilter, String type) {
+
         var allSchemes = schemeFilter == null || schemeFilter.isBlank() || schemeFilter.equalsIgnoreCase("all");
-        if(!allSchemes && !general.isValidSchemeId(schemeFilter)) {
+        if (!allSchemes && !general.isValidSchemeId(schemeFilter)) {
             throw new IllegalStateException("Invalid scheme filter provided");
         }
         try {
             var normalizedQuery = query == null ? "" : query.trim();
-            
+
             var users = (normalizedQuery.isEmpty() && allSchemes)
                     ? userRepository.findByRole(Role.GRAHAK, pageable)
                     : userRepository.findByQueryAndRole(normalizedQuery, schemeFilter, Role.GRAHAK, pageable);

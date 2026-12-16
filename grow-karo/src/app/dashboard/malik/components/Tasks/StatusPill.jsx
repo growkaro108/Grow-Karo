@@ -8,6 +8,7 @@ const styles = {
   VERIFIED: "border-emerald-800 bg-emerald-950/50 text-emerald-300",
   RESOLVED: "border-teal-800 bg-teal-950/50 text-teal-300",
   COMPLETED: "border-emerald-800 bg-emerald-950/50 text-emerald-300",
+  PAUSED: "border-amber-800 bg-amber-950/50 text-amber-300",
 };
 
 const labels = {
@@ -20,6 +21,7 @@ const labels = {
   RESOLVED: "Resolved",
   COMPLETED: "Completed",
   PENDING: "Pending",
+  PAUSED: "Paused",
 };
 
 export default function StatusPill({ status }) {

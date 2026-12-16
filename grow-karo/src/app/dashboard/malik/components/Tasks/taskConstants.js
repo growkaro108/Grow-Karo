@@ -9,6 +9,7 @@ export const STATUS_FILTERS = [
   { id: "IN_PROGRESS", label: "In progress" },
   { id: "ESCALATED", label: "Flagged / Escalated" },
   { id: "COMPLETED", label: "Completed" },
+  { id: "PAUSED", label: "Paused" },
 ];
 
 export const REASONS = {

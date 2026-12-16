@@ -1,11 +1,14 @@
 package com.growkaro.backend.entity;
 
 import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 
 import com.growkaro.backend.enums.VerificationRecordStatus;
 import com.growkaro.backend.enums.VerificationRecordType;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -17,6 +20,7 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
+import jakarta.persistence.OneToOne;
 import jakarta.persistence.UniqueConstraint;
 import jakarta.persistence.Version;
 import lombok.Getter;
@@ -27,9 +31,8 @@ import lombok.Setter;
 @Table(name = "verification_task_records", indexes = {
         @Index(name = "idx_verification_task_records_task_state", columnList = "task_id, state"),
         @Index(name = "idx_verification_task_records_source", columnList = "source_type, source_record_id")
-}, uniqueConstraints = @UniqueConstraint(
-        name = "uq_verification_task_source",
-        columnNames = { "task_id", "source_type", "source_record_id" }))
+}, uniqueConstraints = @UniqueConstraint(name = "uq_verification_task_source", columnNames = { "task_id", "source_type",
+        "source_record_id" }))
 @Getter
 @Setter
 @NoArgsConstructor
@@ -65,17 +68,11 @@ public class VerificationTaskRecord {
     @Column(nullable = false, length = 20)
     private VerificationRecordStatus state = VerificationRecordStatus.UNVERIFIED;
 
-    @Column(name = "reason_code", length = 60)
-    private String reasonCode;
-
-    @Column(length = 2000)
-    private String remarks;
+    @OneToOne(mappedBy = "taskRecord", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
+    private VerificationTaskFlagDetails flagDetails;
 
     @Column(name = "resolution_remarks", length = 2000)
     private String resolutionRemarks;
-
-    @Column(name = "proof_url", length = 500)
-    private String proofUrl;
 
     @Column(name = "updated_by", length = 36)
     private String updatedBy;
@@ -91,10 +88,12 @@ public class VerificationTaskRecord {
 
     @PrePersist
     void onCreate() {
-        if (id == null || id.isBlank()) {
-            id = java.util.UUID.randomUUID().toString();
-        }
         LocalDateTime now = LocalDateTime.now();
+        if (id == null || id.isBlank()) {
+            id = "GKTRID" + LocalDateTime.now(ZoneId.of("Asia/Kolkata"))
+                    .format(DateTimeFormatter.ofPattern("yyyyMMddHHmmssSSS"));
+        }
+
         createdAt = now;
         updatedAt = now;
     }

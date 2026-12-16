@@ -28,6 +28,32 @@ class UserSchemeCacheInvalidationListenerTest {
     }
 
     @Test
+    void publishesTaskSyncEventsForNewUserSchemes() {
+        ApplicationEventPublisher eventPublisher = mock(ApplicationEventPublisher.class);
+        UserSchemeCacheInvalidationListener listener = new UserSchemeCacheInvalidationListener(
+                eventPublisher, mock(CacheManager.class));
+        UserScheme userScheme = new UserScheme();
+        userScheme.setUserSchemeId("scheme-123");
+
+        listener.publishEventsWhenCreated(userScheme);
+
+        verify(eventPublisher).publishEvent(new UserSchemeTaskSyncEvent("scheme-123"));
+    }
+
+    @Test
+    void publishesTaskSyncEventsForUpdatedUserSchemes() {
+        ApplicationEventPublisher eventPublisher = mock(ApplicationEventPublisher.class);
+        UserSchemeCacheInvalidationListener listener = new UserSchemeCacheInvalidationListener(
+                eventPublisher, mock(CacheManager.class));
+        UserScheme userScheme = new UserScheme();
+        userScheme.setUserSchemeId("scheme-123");
+
+        listener.publishInvalidationWhenGraphValuesChange(userScheme);
+
+        verify(eventPublisher).publishEvent(new UserSchemeTaskSyncEvent("scheme-123"));
+    }
+
+    @Test
     void clearsTheHomeGraphCacheAfterReceivingACommittedChange() {
         CacheManager cacheManager = mock(CacheManager.class);
         Cache cache = mock(Cache.class);

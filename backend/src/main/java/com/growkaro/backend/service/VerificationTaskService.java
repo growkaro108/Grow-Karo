@@ -25,6 +25,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.event.TransactionPhase;
+import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -38,6 +41,7 @@ import com.growkaro.backend.DTO.VerificationTaskOptions.EmployeeOption;
 import com.growkaro.backend.DTO.VerificationTaskOptions.SchemeOption;
 import com.growkaro.backend.DTO.VerificationTaskRecordView;
 import com.growkaro.backend.DTO.VerificationTaskRequest;
+import com.growkaro.backend.DTO.VerificationTaskUpdateRequest;
 import com.growkaro.backend.DTO.VerificationTaskRecordSource;
 import com.growkaro.backend.DTO.VerificationTaskStateCount;
 import com.growkaro.backend.DTO.VerificationTaskView;
@@ -52,6 +56,7 @@ import com.growkaro.backend.entity.User;
 import com.growkaro.backend.entity.UserScheme;
 import com.growkaro.backend.entity.VerificationTask;
 import com.growkaro.backend.entity.VerificationTaskAudit;
+import com.growkaro.backend.entity.VerificationTaskFlagDetails;
 import com.growkaro.backend.entity.VerificationTaskRecord;
 import com.growkaro.backend.enums.SchemeCategory;
 import com.growkaro.backend.enums.VerificationRecordStatus;
@@ -69,6 +74,7 @@ import com.growkaro.backend.repository.VerificationTaskRepository;
 import com.growkaro.backend.security.UserPrincipal;
 import com.growkaro.backend.common.General;
 import com.growkaro.backend.common.NotificationBroadcaster;
+import com.growkaro.backend.common.UserSchemeTaskSyncEvent;
 
 @Service
 public class VerificationTaskService {
@@ -77,7 +83,6 @@ public class VerificationTaskService {
             "WRONG_USER_ACCOUNT", "DUPLICATE_ENROLLMENT", "INCORRECT_SCHEME_TIER", "OTHER");
     private static final Set<String> DEPOSIT_REASONS = Set.of(
             "AMOUNT_MISMATCH", "INVALID_DUPLICATE_UTR", "WRONG_USER_CREDIT", "MISSING_PAYMENT_PROOF", "OTHER");
-
     private final VerificationTaskRepository taskRepository;
     private final VerificationTaskRecordRepository recordRepository;
     private final VerificationTaskAuditRepository auditRepository;
@@ -227,10 +232,10 @@ public class VerificationTaskService {
         }
 
         VerificationTask task = new VerificationTask();
-        task.setCategory(request.category());
-        task.setScopeType(request.scopeType());
-        task.setScopeValue(scopeValue);
-        task.setScopeLabel(scopeLabel);
+        task.setCategory(request.category()); //so we can set the category directly eg. USER_SCHEME_ENROLLMENT_CHECK or DAILY_DEPOSIT_PAYMENT_ENTRY_CHECK
+        task.setScopeType(request.scopeType());// so we can set the scope type directly eg. SCHEME or CATEGORY
+        task.setScopeValue(scopeValue);//we can set the scope value directly eg. schemeId or schemeCategory
+        task.setScopeLabel(scopeLabel);// paticular scheme or category
         task.setDepositFromDate(request.depositFromDate());
         task.setDepositToDate(request.depositToDate());
         task.setAssignee(assignee);
@@ -257,6 +262,117 @@ public class VerificationTaskService {
                 "A verification task for " + task.getScopeLabel() + " has been assigned to you.",
                 "/dashboard?tab=tasks&task=" + task.getId());
         return toTaskView(task, records);
+    }
+
+    @Transactional
+    @CacheEvict(value = "verificationTasks", allEntries = true)
+    public VerificationTaskView updateTask(
+            UserPrincipal actor, String taskId, VerificationTaskUpdateRequest request) {
+        requireSuperAdmin(actor);
+        if (request == null || blank(request.assigneeId()) || blank(request.priority())
+                || request.dueDate() == null || blank(request.instructions())
+                || request.instructions().trim().length() > 4000) {
+            throw badRequest("Complete all required task fields and use valid values.");
+        }
+
+        String priority = request.priority().trim().toUpperCase(Locale.ROOT);
+        if (!PRIORITIES.contains(priority)) {
+            throw badRequest("Select a valid priority.");
+        }
+        VerificationTask task = taskRepository.findById(taskId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Task not found."));
+        Employee assignee = employeeRepository.findById(request.assigneeId().trim())
+                .filter(Employee::isEnabled)
+                .filter(employee -> employee.getExpiresAt() != null && employee.getExpiresAt().isAfter(Instant.now()))
+                .filter(employee -> employeeService.hasTabAccess(employee.getId(), "tasks"))
+                .orElseThrow(() -> badRequest("Select an active employee with Tasks access."));
+        boolean reassigned = !task.getAssignee().getId().equals(assignee.getId());
+
+        task.setAssignee(assignee);
+        task.setPriority(priority);
+        task.setDueDate(request.dueDate());
+        task.setInstructions(request.instructions().trim());
+        taskRepository.save(task);
+
+        if (reassigned) {
+            sendNotification(assignee.getId(), ReceiverType.Employee, ActionType.TASK_ASSIGNED,
+                    "Verification task updated",
+                    "A verification task for " + task.getScopeLabel() + " has been assigned to you.",
+                    "/dashboard?tab=tasks&task=" + task.getId());
+        }
+        return toTaskViewFromCounts(task, recordRepository.countByTaskIds(List.of(task.getId())));
+    }
+
+    @Transactional
+    @CacheEvict(value = "verificationTasks", allEntries = true)
+    public VerificationTaskView setTaskPaused(UserPrincipal actor, String taskId, boolean paused) {
+        requireSuperAdmin(actor);
+        VerificationTask task = taskRepository.findById(taskId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Task not found."));
+        task.setPaused(paused);
+        taskRepository.save(task);
+        return toTaskViewFromCounts(task, recordRepository.countByTaskIds(List.of(task.getId())));
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void syncNewUserSchemeRecords(UserSchemeTaskSyncEvent event) {
+        UserScheme userScheme = userSchemeRepository.findTaskEnrollmentsByIds(List.of(event.userSchemeId()))
+                .stream()
+                .findFirst()
+                .orElse(null);
+        if (userScheme == null || userScheme.getScheme() == null) {
+            return;
+        }
+
+        Scheme scheme = userScheme.getScheme();
+        List<VerificationTask> tasks = new ArrayList<>();
+        tasks.addAll(taskRepository.findByCategory(VerificationTaskCategory.USER_SCHEME_ENROLLMENT_CHECK));
+        tasks.addAll(taskRepository.findByCategory(VerificationTaskCategory.DAILY_DEPOSIT_PAYMENT_ENTRY_CHECK));
+
+        for (VerificationTask task : tasks) {
+            if (!matchesScope(task, scheme)) {
+                continue;
+            }
+
+            List<VerificationTaskRecord> newRecords = new ArrayList<>();
+            if (task.getCategory() == VerificationTaskCategory.USER_SCHEME_ENROLLMENT_CHECK) {
+                if (!recordRepository.existsByTask_IdAndSourceTypeAndSourceRecordId(
+                        task.getId(), VerificationRecordType.ENROLLMENT, userScheme.getUserSchemeId())) {
+                    newRecords.add(newRecord(task, VerificationRecordType.ENROLLMENT,
+                            userScheme.getUserSchemeId(), userScheme.getUserSchemeId(), scheme));
+                }
+            } else if (task.getCategory() == VerificationTaskCategory.DAILY_DEPOSIT_PAYMENT_ENTRY_CHECK) {
+                if (task.getDepositFromDate() == null || task.getDepositToDate() == null) {
+                    continue;
+                }
+                for (DailyDeposit deposit : userScheme.getDailyDepositLedger()) {
+                    if (deposit.isAccepted()
+                            && !deposit.getDepositDate().isBefore(task.getDepositFromDate())
+                            && !deposit.getDepositDate().isAfter(task.getDepositToDate())
+                            && !recordRepository.existsByTask_IdAndSourceTypeAndSourceRecordId(
+                                    task.getId(), VerificationRecordType.DEPOSIT, deposit.getDepositId())) {
+                        newRecords.add(newRecord(task, VerificationRecordType.DEPOSIT, deposit.getDepositId(),
+                                userScheme.getUserSchemeId(), scheme));
+                    }
+                }
+            }
+            if (!newRecords.isEmpty()) {
+                recordRepository.saveAll(newRecords);
+                int addedCount = newRecords.size();
+                sendNotification(task.getAssignee().getId(), ReceiverType.Employee, ActionType.TASK_RECORDS_ADDED,
+                        "New records added to task",
+                        addedCount + " new " + (addedCount == 1 ? "record was" : "records were")
+                                + " added to the " + task.getScopeLabel() + " task.",
+                        "/dashboard?tab=tasks&task=" + task.getId());
+            }
+        }
+    }
+
+    private boolean matchesScope(VerificationTask task, Scheme scheme) {
+        return task.getScopeType() == VerificationTaskScopeType.SCHEME
+                ? task.getScopeValue().equals(scheme.getSchemeId())
+                : task.getScopeValue().equals(scheme.getSchemeCategory());
     }
 
     @Transactional(readOnly = true)
@@ -330,6 +446,7 @@ public class VerificationTaskService {
     public VerificationTaskRecordView verifyRecord(UserPrincipal actor, String taskId, String recordId) {
         requireEmployee(actor);
         VerificationTaskRecord record = requireRecordForAction(taskId, recordId, actor);
+        requireTaskNotPaused(record);
         if (record.getState() != VerificationRecordStatus.UNVERIFIED
                 && record.getState() != VerificationRecordStatus.REVERIFY) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "This record is not awaiting verification.");
@@ -353,6 +470,7 @@ public class VerificationTaskService {
             MultipartFile proof) {
         requireEmployee(actor);
         VerificationTaskRecord record = requireRecordForAction(taskId, recordId, actor);
+        requireTaskNotPaused(record);
         if (record.getState() != VerificationRecordStatus.UNVERIFIED
                 && record.getState() != VerificationRecordStatus.REVERIFY) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "This record is not awaiting verification.");
@@ -379,9 +497,15 @@ public class VerificationTaskService {
         }
         VerificationRecordStatus previousState = record.getState();
         record.setState(VerificationRecordStatus.FLAGGED);
-        record.setReasonCode(reason);
-        record.setRemarks(request.remarks().trim());
-        record.setProofUrl(proofUrl);
+        VerificationTaskFlagDetails flagDetails = record.getFlagDetails();
+        if (flagDetails == null) {
+            flagDetails = new VerificationTaskFlagDetails();
+            flagDetails.setTaskRecord(record);
+            record.setFlagDetails(flagDetails);
+        }
+        flagDetails.setReasonCode(reason);
+        flagDetails.setRemarks(request.remarks().trim());
+        flagDetails.setProofUrl(proofUrl);
         record.setUpdatedBy(actor.getId());
         recordRepository.save(record);
         audit(record, "FLAGGED", actor, reason, request.remarks().trim(),
@@ -490,7 +614,9 @@ public class VerificationTaskService {
         record.setResolutionRemarks(request.remarks().trim());
         record.setUpdatedBy(actor.getId());
         recordRepository.save(record);
-        audit(record, "RESOLVED", actor, record.getReasonCode(), request.remarks().trim(),
+        VerificationTaskFlagDetails flagDetails = record.getFlagDetails();
+        audit(record, "RESOLVED", actor, flagDetails == null ? null : flagDetails.getReasonCode(),
+                request.remarks().trim(),
                 previous, updated);
         notifyAssignee(record, decision);
         return getTaskRecordView(actor, taskId, recordId);
@@ -501,7 +627,8 @@ public class VerificationTaskService {
         ReceiverType receiver = isSuperAdmin(actor) ? ReceiverType.Admin : ReceiverType.Employee;
         return notificationRepository.findByReceiverIdAndReceiverTypeAndActionTypeIn(
                 actor.getId(), receiver,
-                List.of(ActionType.TASK_ASSIGNED, ActionType.TASK_FLAGGED, ActionType.TASK_RESOLVED),
+                List.of(ActionType.TASK_ASSIGNED, ActionType.TASK_FLAGGED, ActionType.TASK_RESOLVED,
+                        ActionType.TASK_RECORDS_ADDED),
                 PageRequest.of(0, 30, Sort.by("createdAt").descending()))
                 .getContent().stream()
                 .map(VerificationTaskNotificationView::from)
@@ -539,6 +666,12 @@ public class VerificationTaskService {
         requireTaskForActor(taskId, actor);
         return recordRepository.findForUpdate(taskId, recordId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Task record not found."));
+    }
+
+    private void requireTaskNotPaused(VerificationTaskRecord record) {
+        if (record.getTask().isPaused()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This task is paused.");
+        }
     }
 
     private void requireSuperAdmin(UserPrincipal actor) {
@@ -609,6 +742,7 @@ public class VerificationTaskService {
     private VerificationTaskRecordView enrollmentView(
             VerificationTaskRecord record,
             VerificationTaskRecordSource source) {
+        VerificationTaskFlagDetails flagDetails = record.getFlagDetails();
         return new VerificationTaskRecordView(
                 record.getId(),
                 record.getSourceType().name(),
@@ -622,21 +756,22 @@ public class VerificationTaskService {
                 record.getSnapshotSchemeName(),
                 record.getSnapshotCategory(),
                 source.enrollmentDate(),
-                null,
+                source.depositAmount(),
                 null,
                 null,
                 source.enrollmentDate(),
                 null,
                 null,
                 source.enrollmentStatus() == null ? null : source.enrollmentStatus().name(),
-                record.getReasonCode(),
-                record.getRemarks(),
+                flagDetails == null ? null : flagDetails.getReasonCode(),
+                flagDetails == null ? null : flagDetails.getRemarks(),
                 record.getResolutionRemarks());
     }
 
     private VerificationTaskRecordView depositView(
             VerificationTaskRecord record,
             VerificationTaskRecordSource source) {
+        VerificationTaskFlagDetails flagDetails = record.getFlagDetails();
         return new VerificationTaskRecordView(
                 record.getId(),
                 record.getSourceType().name(),
@@ -655,10 +790,10 @@ public class VerificationTaskService {
                 source.transactionReference(),
                 source.depositDate() == null ? null : source.depositDate().atStartOfDay(),
                 source.paymentProofUrl(),
-                record.getProofUrl(),
+                flagDetails == null ? null : flagDetails.getProofUrl(),
                 Boolean.TRUE.equals(source.accepted()) ? "ACCEPTED" : "REJECTED",
-                record.getReasonCode(),
-                record.getRemarks(),
+                flagDetails == null ? null : flagDetails.getReasonCode(),
+                flagDetails == null ? null : flagDetails.getRemarks(),
                 record.getResolutionRemarks());
     }
 
