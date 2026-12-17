@@ -1655,6 +1655,7 @@ public class AdminAPIService {
             }
             txn.setStatus(TransactionStatus.REJECTED);
             txn.setFailureReason(reason != null ? reason : "Rejected by admin");
+            userScheme.setStatus(UserSchemeStatus.MATURED);
             userSchemeRepository.save(userScheme);
             saved = transactionRepository.save(txn);
         } catch (Exception e) {
@@ -2206,12 +2207,45 @@ public class AdminAPIService {
         if (userScheme.getStatus() == UserSchemeStatus.SETTLEMENT_PENDING) {
             return general.response("error", "This scheme is already assigned to a remitter", null);
         }
-        if (userScheme.getStatus() != UserSchemeStatus.MATURED) {
+        Transaction requestedTransaction = null;
+        UserSchemeReedemLedger requestedRedemption = null;
+        if (request.transactionId() != null && !request.transactionId().isBlank()) {
+            requestedTransaction = transactionRepository.findByTxnId(request.transactionId()).orElse(null);
+            if (requestedTransaction == null
+                    || requestedTransaction.getStatus() != TransactionStatus.PENDING
+                    || requestedTransaction.getUserScheme() == null
+                    || !userSchemeId.equals(requestedTransaction.getUserScheme().getUserSchemeId())
+                    || (requestedTransaction.getType() != TransactionType.AGGRESSIVE_WITHDRAWAL
+                            && requestedTransaction.getType() != TransactionType.MATURITY_WITHDRAWAL)) {
+                return general.response("error", "The withdrawal request is no longer available to settle", null);
+            }
+            Transaction sourceTransaction = requestedTransaction;
+            requestedRedemption = userScheme.getReedemLedger().stream()
+                    .filter(ledger -> ledger.getStatus() == ReedeemStatus.REQUESTED
+                            && ledger.getRedeemAmount() != null
+                            && ledger.getRedeemAmount().compareTo(sourceTransaction.getAmount()) == 0)
+                    .max(Comparator.comparing(UserSchemeReedemLedger::getId,
+                            Comparator.nullsFirst(Long::compareTo)))
+                    .orElse(null);
+            UserSchemeReedemLedger sourceRedemption = requestedRedemption;
+            boolean hasOtherOutstandingRedemption = userScheme.getReedemLedger().stream()
+                    .anyMatch(ledger -> (ledger.getStatus() == ReedeemStatus.REQUESTED
+                            || ledger.getStatus() == ReedeemStatus.IN_PROGRESS)
+                            && (sourceRedemption == null
+                                    || !ledger.getId().equals(sourceRedemption.getId())));
+            if (requestedRedemption == null || hasOtherOutstandingRedemption) {
+                return general.response("error", "Resolve the existing pending redemption before settling this scheme",
+                        null);
+            }
+        }
+        if (userScheme.getStatus() != UserSchemeStatus.MATURED
+                && !(requestedTransaction != null && userScheme.getStatus() == UserSchemeStatus.WITHDRAWN)) {
             return general.response("error", "Only matured schemes can be settled", null);
         }
-        boolean hasOutstandingRedemption = userScheme.getReedemLedger().stream()
-                .anyMatch(ledger -> ledger.getStatus() == ReedeemStatus.REQUESTED
-                        || ledger.getStatus() == ReedeemStatus.IN_PROGRESS);
+        boolean hasOutstandingRedemption = requestedTransaction == null
+                && userScheme.getReedemLedger().stream()
+                        .anyMatch(ledger -> ledger.getStatus() == ReedeemStatus.REQUESTED
+                                || ledger.getStatus() == ReedeemStatus.IN_PROGRESS);
         if (hasOutstandingRedemption) {
             return general.response(
                     "error", "Resolve the existing pending redemption before settling this scheme", null);
@@ -2303,16 +2337,20 @@ public class AdminAPIService {
             settlementType = "FULL";
         }
 
-        Transaction transaction = new Transaction();
+        Transaction transaction = requestedTransaction == null ? new Transaction() : requestedTransaction;
         transaction.setUser(user);
         transaction.setUserScheme(userScheme);
         transaction.setSchemeName(userScheme.getScheme().getSchemeName());
         transaction.setAmount(amount);
         transaction.setBankDetails(user.getBankDetails());
-        transaction.setType(TransactionType.MATURITY_WITHDRAWAL);
+        if (requestedTransaction == null) {
+            transaction.setType(TransactionType.MATURITY_WITHDRAWAL);
+        }
         transaction.setSettlementType(settlementType);
 
-        UserSchemeReedemLedger ledger = new UserSchemeReedemLedger();
+        UserSchemeReedemLedger ledger = requestedRedemption == null
+                ? new UserSchemeReedemLedger()
+                : requestedRedemption;
         ledger.setUserScheme(userScheme);
         ledger.setRedeemAmount(amount);
         ledger.setRedeemDate(LocalDate.now(IST));
@@ -2347,7 +2385,9 @@ public class AdminAPIService {
                 userScheme.setStatus("FULL".equals(settlementType)
                         ? UserSchemeStatus.SETTLED
                         : UserSchemeStatus.MATURED);
-                userScheme.getReedemLedger().add(ledger);
+                if (requestedRedemption == null) {
+                    userScheme.getReedemLedger().add(ledger);
+                }
                 userSchemeRepository.save(userScheme);
                 Transaction saved = transactionRepository.save(transaction);
                 try {
@@ -2375,7 +2415,9 @@ public class AdminAPIService {
             }
         }
 
-        userScheme.getReedemLedger().add(ledger);
+        if (requestedRedemption == null) {
+            userScheme.getReedemLedger().add(ledger);
+        }
         userSchemeRepository.save(userScheme);
         Transaction saved = transactionRepository.save(transaction);
         try {

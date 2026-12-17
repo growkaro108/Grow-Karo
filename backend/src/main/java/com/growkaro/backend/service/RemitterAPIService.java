@@ -272,7 +272,8 @@ public class RemitterAPIService {
             remitter.setTotalPaid(remitter.getTotalPaid().add(transaction.getAmount()));
             remitterRepository.save(remitter);
 
-            if (transaction.getType() == Transaction.TransactionType.MATURITY_WITHDRAWAL) {
+            if (transaction.getType() == Transaction.TransactionType.MATURITY_WITHDRAWAL
+                    || transaction.getSettlementType() != null) {
                 us.setStatus("FULL".equals(transaction.getSettlementType())
                         ? UserSchemeStatus.SETTLED
                         : UserSchemeStatus.MATURED);

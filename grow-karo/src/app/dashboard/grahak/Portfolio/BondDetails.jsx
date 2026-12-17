@@ -1,13 +1,10 @@
 "use client";
 
 import { use, useEffect, useState } from "react";
-import Image from "next/image";
 import {
   ArrowLeft,
-  ArrowUpRight,
   Coins,
   HandCoins,
-  ImageOff,
   Loader2,
   Trash2,
 } from "lucide-react";
@@ -21,6 +18,7 @@ import dynamic from "next/dynamic";
 import TabLoader from "@/loader/TabLoader";
 import { onRedeem, onReInvest } from "../../../../../services/grahakService";
 import { userContext } from "@/context/UserContext";
+import BondThumb from "./BondThumb";
 const EnrollConfirmModal = dynamic(() => import("@/app/plan/components/EnrollConfirmModal"), {
   loading: () => <TabLoader message={"Loading Reinvest Form..."} />,
   ssr: false
@@ -31,12 +29,15 @@ export default function BondDetails({
   onBack,
   onExpandImage,
   onWithdraw,
+  userData,
+  profileLoading,
 }) {
   const [isWithdrawing, setIsWithdrawing] = useState(false);
   const [isShowReInvestForm, setIsShowReInvestForm] = useState(false);
   const [isReInvesting, setIsReInvesting] = useState(false);
   const [isRedeeming, setIsRedeeming] = useState(false);
   const { authUser, schemes, getAllSchemes, updateUserPortfolio } = use(userContext);
+  const certificateUser = userData || authUser;
   const isApproved = bond.isApproved;
   const isPension = bond.planType === "PENSION";
   const handleWithdraw = async () => {
@@ -141,25 +142,16 @@ export default function BondDetails({
       </div>
       <div className="p-6">
         <div className="flex flex-col gap-6 md:flex-row md:items-start">
-          <button
-            type="button"
-            onClick={onExpandImage}
-            className="group relative h-28 w-28 shrink-0 cursor-pointer overflow-hidden rounded-xl border border-slate-200 bg-slate-100 flex items-center justify-center self-center sm:self-start"
-          >
-            <div className="absolute inset-0 z-10 flex items-center justify-center bg-indigo-950/40 opacity-0 group-hover:opacity-100">
-              <ArrowUpRight size={20} className="text-white" />
-            </div>
-            {resolveMediaUrl(bond.bondImageURL) ? (
-              <Image
-                src={resolveMediaUrl(bond.bondImageURL)}
-                alt={bond.bondNumber || "Bond proof"}
-                fill unoptimized sizes="112px"
-                className="object-contain"
-              />
-            ) : (
-              <ImageOff size={24} className="text-slate-400" />
-            )}
-          </button>
+          <BondThumb
+            src={resolveMediaUrl(bond.bondImageURL)}
+            alt={bond.bondNumber || "Bond certificate"}
+            size={112}
+            bond={bond}
+            userData={certificateUser}
+            profileLoading={profileLoading}
+            onExpand={onExpandImage}
+            className="shrink-0 self-center rounded-xl sm:self-start"
+          />
           <div className="flex-1 text-center sm:text-left">
             <h3
               className={`text-xl tracking-tight text-slate-900 ${bond.bondNumber ? "font-bold" : "text-red-600 font-light"}`}

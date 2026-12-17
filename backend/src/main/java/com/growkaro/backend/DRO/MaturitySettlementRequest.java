@@ -12,5 +12,6 @@ public record MaturitySettlementRequest(
         LocalDate paymentDate,
         String transactionRef,
         String receivedBy,
-        String remarks) {
+        String remarks,
+        String transactionId) {
 }

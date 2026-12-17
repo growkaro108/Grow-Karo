@@ -9,6 +9,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -19,6 +20,7 @@ import com.growkaro.backend.DRO.RaiseIssue;
 import com.growkaro.backend.DRO.UserRegister;
 import com.growkaro.backend.DRO.WithdrawAmount;
 import com.growkaro.backend.DTO.NomineeResponse;
+import com.growkaro.backend.DTO.UserFullDetails;
 import com.growkaro.backend.common.General;
 import com.growkaro.backend.entity.User;
 import com.growkaro.backend.entity.UserProfile;
@@ -32,6 +34,7 @@ import com.growkaro.backend.entity.SupportIssue.Status;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseCookie;
 import com.growkaro.backend.security.JwtService;
+import com.growkaro.backend.security.UserPrincipal;
 import org.springframework.http.MediaType;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import com.growkaro.backend.service.RemitterAPIService;
@@ -216,6 +219,27 @@ public class UserAPIController {
             log.error("Error showing user portfolio for user {}", userId, e);
             return ResponseEntity.internalServerError().body(general.response("error", "Internal Server error", null));
         }
+    }
+
+    @GetMapping("/{userId}")
+    public ResponseEntity<Map<String, Object>> getUserProfile(
+            @PathVariable String userId,
+            @AuthenticationPrincipal UserPrincipal actor) {
+        if (!general.isValidId(userId)) {
+            return ResponseEntity.badRequest().body(general.response("error", "Invalid user ID", null));
+        }
+        if (actor == null || !userId.equals(actor.getId())) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(general.response("error", "You can only view your own profile", null));
+        }
+
+        UserFullDetails userProfile = userAPIService.getUserFullDetails(userId);
+        if (userProfile == null) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(general.response("error", "User profile not found", null));
+        }
+        return ResponseEntity.ok(general.response(
+                "success", "User profile loaded", userProfile));
     }
 
     @PutMapping("/scheme/withdraw/{userSchemeId}/{userId}")

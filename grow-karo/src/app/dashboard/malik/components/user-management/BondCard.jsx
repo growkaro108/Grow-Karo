@@ -153,7 +153,7 @@ export default function BondCard({
   return (
     <div
       className="overflow-hidden rounded-xl border border-slate-800 bg-white/2"
-      title={isApproved ? "Approved" : " Not Approve Yet "}
+      title={isApproved ? "" : " Not Approve Yet "}
     >
       <div
         className={`flex items-center justify-between gap-3 bg-linear-to-br px-4 py-3.5 text-white ${isApproved ? "from-teal-900 to-[#0c3b3d]" : "from-amber-700 to-[#3d2c0c]"}`}

@@ -26,7 +26,7 @@ export default function MaturingSchemesAdminDark() {
   }, []);
 
   return (
-    <div className="-m-7 mx-auto min-h-screen w-full max-w-7xl bg-slate-950 p-4 text-slate-100 sm:p-6 lg:p-8">
+    <div className="-m-7 mx-auto min-h-screen w-full max-w-7xl bg-slate-950 p-4 text-slate-100 sm:p-6 lg:p-8  perspective-distant md:zoom-[0.85]">
       <div
         className="mb-5 flex gap-2 border-b border-slate-800"
         role="tablist"

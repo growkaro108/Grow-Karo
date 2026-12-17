@@ -4,8 +4,17 @@ import { useCallback, useEffect, useState } from "react";
 import Image from "next/image";
 import { Download, ImageOff, X } from "lucide-react";
 import { resolveMediaUrl } from "@/api/apiClient";
+import GeneratedBondCertificate, {
+  CertificateLoadingState,
+} from "./GeneratedBondCertificate";
 
-export default function ImageLightbox({ bond, onClose }) {
+export default function ImageLightbox({
+  bond,
+  onClose,
+  userData,
+  profileLoading,
+  profileError,
+}) {
   const [downloading, setDownloading] = useState(false);
   const [imgError, setImgError] = useState(false);
   const [imgLoading, setImgLoading] = useState(true);
@@ -38,6 +47,9 @@ export default function ImageLightbox({ bond, onClose }) {
     }
   }, [bond.bondPdfUrl, bond.bondImageURL, bond.bondNumber]);
 
+
+
+
   return (
     <div
       className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4"
@@ -47,7 +59,7 @@ export default function ImageLightbox({ bond, onClose }) {
       aria-label={`${bond.bondNumber || "Bond"} image preview`}
     >
       <div
-        className="bg-white rounded-2xl shadow-xl max-w-lg w-full overflow-hidden"
+        className="bg-white rounded-2xl shadow-xl max-w-2xl w-full overflow-hidden"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
@@ -68,15 +80,31 @@ export default function ImageLightbox({ bond, onClose }) {
         </div>
         <div className="p-6 flex items-center justify-center bg-slate-50 min-h-70">
           {imgError || !mainImage ? (
+            bond.isApproved ? (
+              <div className="max-h-[65vh] w-full max-w-lg overflow-y-auto rounded-lg bg-white shadow-sm">
+                <GeneratedBondCertificate
+                  bond={bond}
+                  userData={userData}
+                  loading={profileLoading}
+                  className="w-full"
+                />
+              </div>
+            ) : (
             <div className="flex flex-col items-center gap-2 text-slate-400">
               <ImageOff size={32} />
-              <span className="text-xs">Image unavailable</span>
+              <span className="text-xs">Bond certificate is not available yet</span>
             </div>
+            )
           ) : (
             <div className="relative w-full h-80 max-h-[50vh]">
               {imgLoading && (
-                <div className="absolute inset-0 flex items-center justify-center">
-                  <div className="w-8 h-8 border-4 border-indigo-200 border-t-indigo-600 rounded-full animate-spin" />
+                <div className="absolute inset-0 flex items-center justify-center bg-slate-100">
+                  <div className="w-full max-w-[18rem]">
+                    <CertificateLoadingState />
+                    <p className="mt-3 text-center text-xs font-medium text-slate-500">
+                      Loading uploaded bond…
+                    </p>
+                  </div>
                 </div>
               )}
               <Image
@@ -95,6 +123,11 @@ export default function ImageLightbox({ bond, onClose }) {
             </div>
           )}
         </div>
+        {profileError && (
+          <p role="alert" className="px-5 pb-3 text-center text-xs text-amber-700">
+            Saved profile details could not be loaded; this certificate may be incomplete.
+          </p>
+        )}
         <div className="flex justify-end gap-2 px-5 py-4 border-t border-slate-100">
           <button
             type="button"

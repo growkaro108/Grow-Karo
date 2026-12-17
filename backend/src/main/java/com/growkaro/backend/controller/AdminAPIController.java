@@ -315,9 +315,10 @@ public class AdminAPIController {
     }
 
     @PatchMapping("/transactions/{id}/reject")
-    public ResponseEntity<Map<String, Object>> reject(@PathVariable String id, @RequestBody String body) {
+    public ResponseEntity<Map<String, Object>> reject(@PathVariable String id, @RequestBody(required = false) String body) {
 
         String reason = (body != null && !body.isBlank()) ? body : null;
+        System.out.println("reason is: "+body+"\n"+reason);
         AdminTransactionResponse transaction = adminAPIService.reject(id, reason);
         if (transaction == null) {
             log.error("Transaction(Reject) not found: " + id);

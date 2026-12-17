@@ -37,6 +37,7 @@ public class AdminTransactionResponse {
     private String requestType;
     private String redemptionType;
     private String redemptionStatus;
+    private NearMaturityUserSchemeResponse maturityScheme;
 
     public static AdminTransactionResponse fromEntity(Transaction txn) {
         ReedeemStatus expectedRedemptionStatus = switch (txn.getStatus()) {
@@ -82,6 +83,12 @@ public class AdminTransactionResponse {
                 .redemptionStatus(redemption == null || redemption.getStatus() == null
                         ? null
                         : redemption.getStatus().name().toLowerCase())
+                .maturityScheme(txn.getUserScheme() == null
+                        || txn.getStatus() != Transaction.TransactionStatus.PENDING
+                        || (txn.getType() != Transaction.TransactionType.AGGRESSIVE_WITHDRAWAL
+                                && txn.getType() != Transaction.TransactionType.MATURITY_WITHDRAWAL)
+                        ? null
+                        : NearMaturityUserSchemeResponse.fromUserScheme(txn.getUserScheme()))
                 .build();
     }
 

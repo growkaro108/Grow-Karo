@@ -32,6 +32,7 @@ import com.growkaro.backend.DTO.NotificationView;
 import com.growkaro.backend.DTO.PagedResponse;
 import com.growkaro.backend.DTO.TransactionResponse;
 import com.growkaro.backend.DTO.TransactionSummary;
+import com.growkaro.backend.DTO.UserFullDetails;
 import com.growkaro.backend.DTO.UserPortfolio;
 import com.growkaro.backend.common.General;
 import com.growkaro.backend.common.TaskScheduler;
@@ -198,6 +199,12 @@ public class UserAPIService {
         }
         Optional<User> user = userRepository.findById(userId);
         return user.isPresent() ? user.get() : null;
+    }
+
+    @Transactional(readOnly = true)
+    public UserFullDetails getUserFullDetails(String userId) {
+        User user = getUserById(userId);
+        return UserFullDetails.fromEntity(user);
     }
 
     public User getUserByEmail(String email) {
@@ -1120,9 +1127,9 @@ public class UserAPIService {
             Scheme scheme = us.getScheme();
             User user = us.getUser();
             BankDetails bankDetails = user.getBankDetails();
-            if (bankDetails == null) {
-                return general.response("info", "Bank details are not available...", Map.of());
-            }
+            // if (bankDetails == null) {
+            //     return general.response("info", "Add Bank details for quick reedem...", Map.of());
+            // }
             Boolean isRedeemAllowed = false;
             boolean settlementClosed = us.getStatus() == UserSchemeStatus.SETTLEMENT_PENDING
                     || us.getStatus() == UserSchemeStatus.SETTLED;

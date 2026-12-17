@@ -4,8 +4,9 @@ import {
   getAllTransaction,
   rejectUserTranactions,
 } from "../../../../../../services/malikService";
-import { allRounderMessage, infoMessage } from "@/components/Message";
+import { allRounderMessage, errorMessage, infoMessage } from "@/components/Message";
 import { adminContext } from "@/context/AdminContext";
+import { sanitizeQuery } from "../user-management/format";
 
 export function useWithdrawals(onDecision) {
   const [filter, setFilter] = useState("pending");
@@ -214,12 +215,13 @@ export function useWithdrawals(onDecision) {
         setTotalPages(nextPages);
         if (currentPage > nextPages) setCurrentPage(nextPages);
       }
-
+      if(action !== "processed" && reason?.length<1) errorMessage("Enter valid reason.....")
+        console.log("reason",sanitizeQuery(reason))
       try {
         const updated =
           action === "processed"
             ? await approveUserTranactions(row.id, selectedRemitter?.id)
-            : await rejectUserTranactions(row.id, reason.trim());
+            : await rejectUserTranactions(row.id, sanitizeQuery(reason.trim()));
         if (!updated?.id) {
           throw new Error("Could not complete the withdrawal action.");
         }

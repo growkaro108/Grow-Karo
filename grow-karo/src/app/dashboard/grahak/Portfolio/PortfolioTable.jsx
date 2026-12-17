@@ -11,7 +11,14 @@ const headers = "px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracki
 const cells = "px-4 py-4 text-sm text-slate-600 whitespace-nowrap";
 const PAGE_SIZE = 8;
 
-export default function PortfolioTable({ holdings, loading, onOpenDetails, onOpenLightbox }) {
+export default function PortfolioTable({
+  holdings,
+  loading,
+  onOpenDetails,
+  onOpenLightbox,
+  userData,
+  profileLoading,
+}) {
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
   const filtered = useMemo(() => {
@@ -33,7 +40,7 @@ export default function PortfolioTable({ holdings, loading, onOpenDetails, onOpe
     }
     return rows.map((bond) => (
       <tr key={bond.userSchemeId} onClick={() => onOpenDetails(bond)} className="cursor-pointer hover:bg-slate-50">
-        <td className={cells}><BondThumb src={resolveMediaUrl(bond.bondImageURL)} alt={bond.bondNumber || "Proof"} onExpand={() => onOpenLightbox(bond)} /></td>
+        <td className={cells}><BondThumb src={resolveMediaUrl(bond.bondImageURL)} alt={bond.bondNumber || "Bond certificate"} bond={bond} userData={userData} profileLoading={profileLoading} onExpand={() => onOpenLightbox(bond)} /></td>
         <td className={`${cells} font-semibold text-slate-800`}>{bond.bondNumber || (bond.isApproved ? "Approved" : "Pending")}</td>
         <td className={cells}>{bond.schemeName}</td>
         <td className={cells}>{bond.planType === "PENSION" ? "Monthly/manual" : bond.payoutFrequency}</td>

@@ -15,7 +15,7 @@ function EmployeeFormSkeleton() {
     <div
       aria-label="Loading employee form"
       aria-busy="true"
-      className="animate-pulse space-y-5 rounded-2xl border border-slate-800 bg-slate-900/60 p-5"
+      className="animate-pulse space-y-5 rounded-2xl border border-slate-800 bg-slate-900/60 p-5  perspective-distant md:zoom-[0.85]"
     >
       <div className="h-5 w-40 rounded bg-slate-800" />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

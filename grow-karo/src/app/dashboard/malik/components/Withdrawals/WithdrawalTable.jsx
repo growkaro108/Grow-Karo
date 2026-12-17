@@ -6,7 +6,8 @@ import {
   ChevronsRight,
 } from "lucide-react";
 import { StatusBadge } from "../StatusBadge";
-import { currency } from "../../utils";
+import { currency } from "../user-management/format";
+
 
 const PAGE_SIZE_OPTIONS = [5, 10, 25, 50];
 
@@ -27,7 +28,13 @@ export default function WithdrawalTable({
   setCurrentPage,
   loadWithdrawals,
   error,
+  onSettle,
 }) {
+  const isMaturityWithdrawal = (w) =>
+    w.requestType === "AGGRESSIVE_WITHDRAWAL" ||
+    w.requestType === "MATURITY_WITHDRAWAL" ||
+    w.redemptionType === "MATURITY_WITHDRAWAL";
+
   return (
     <div className="space-y-4">
       {error && (
@@ -117,15 +124,27 @@ export default function WithdrawalTable({
                   <td className="px-5 py-4 text-right">
                     {w.status === "pending" ? (
                       <div className="flex justify-end gap-2">
-                        <button
-                          disabled={actionLoadingId === w.id}
-                          onClick={() =>
-                            setConfirm({ row: w, action: "processed" })
-                          }
-                          className="rounded-lg bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-emerald-400 ring-1 ring-emerald-500/30 hover:bg-emerald-500/20 transition-colors disabled:opacity-40"
-                        >
-                          Start processing
-                        </button>
+                        {isMaturityWithdrawal(w) ? (
+                          <button
+                            type="button"
+                            disabled={!w.maturityScheme}
+                            onClick={() => onSettle?.(w.maturityScheme, w.id)}
+                            title={!w.maturityScheme ? "Scheme details are unavailable" : undefined}
+                            className="rounded-lg bg-indigo-500/10 px-3 py-1.5 text-xs font-medium text-indigo-300 ring-1 ring-indigo-500/30 hover:bg-indigo-500/20 transition-colors"
+                          >
+                            Settle
+                          </button>
+                        ) : (
+                          <button
+                            disabled={actionLoadingId === w.id}
+                            onClick={() =>
+                              setConfirm({ row: w, action: "processed" })
+                            }
+                            className="rounded-lg bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-emerald-400 ring-1 ring-emerald-500/30 hover:bg-emerald-500/20 transition-colors disabled:opacity-40"
+                          >
+                            Start processing
+                          </button>
+                        )}
                         <button
                           disabled={actionLoadingId === w.id}
                           onClick={() =>

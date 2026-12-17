@@ -1,4 +1,5 @@
 import dynamic from "next/dynamic";
+import { useState } from "react";
 import { useWithdrawals } from "./useWithdrawals";
 import WithdrawalFilters from "./WithdrawalFilters";
 
@@ -9,7 +10,13 @@ const WithdrawalTable = dynamic(() => import("./WithdrawalTable"), {
     <div className="flex items-center justify-center h-7 w-full m-3 bg-slate-700 animate-pulse rounded-2xl" />
   ),
 });
+const SettlementForm = dynamic(
+  () => import("../MaturingSchemesPanel/SettleByAdminForm"),
+  { ssr: false },
+);
+
 export default function WithdrawalsTab({ onDecision }) {
+  const [settlementRequest, setSettlementRequest] = useState(null);
   const {
     filter,
     setFilter,
@@ -81,6 +88,9 @@ export default function WithdrawalsTab({ onDecision }) {
         filter={filter}
         actionLoadingId={actionLoadingId}
         setConfirm={setConfirm}
+        onSettle={(userScheme, transactionId) =>
+          setSettlementRequest({ userScheme, transactionId })
+        }
         totalElements={totalElements}
         pageSize={pageSize}
         setPageSize={setPageSize}
@@ -105,6 +115,18 @@ export default function WithdrawalsTab({ onDecision }) {
         remitters={remitters}
         handleConfirm={handleConfirm}
       />
+
+      {settlementRequest && (
+        <SettlementForm
+          userScheme={settlementRequest.userScheme}
+          transactionId={settlementRequest.transactionId}
+          onClose={() => setSettlementRequest(null)}
+          onSuccess={() => {
+            setSettlementRequest(null);
+            void loadWithdrawals({ silent: true });
+          }}
+        />
+      )}
     </div>
   );
 }

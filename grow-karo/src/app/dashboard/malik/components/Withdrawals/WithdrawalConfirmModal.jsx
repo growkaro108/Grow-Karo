@@ -1,8 +1,8 @@
 import { Check, X, Loader2 } from "lucide-react";
 import Modal from "../Modal";
 // import RemitterSelectDemo from "../Remitterselect";
-import { currency } from "../../utils";
 import RemitterSelect from "../Remitterselect";
+import { currency } from "../user-management/format";
 
 export default function WithdrawalConfirmModal({
   confirm,

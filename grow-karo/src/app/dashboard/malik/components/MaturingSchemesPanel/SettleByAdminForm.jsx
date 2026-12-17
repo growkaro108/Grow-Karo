@@ -42,7 +42,12 @@ function Summary({ label, amount }) {
   );
 }
 
-export default function SettleByAdminForm({ userScheme, onClose, onSuccess }) {
+export default function SettleByAdminForm({
+  userScheme,
+  transactionId,
+  onClose,
+  onSuccess,
+}) {
   const [action, setAction] = useState("SEND_TO_REMITTER");
   const [remitters, setRemitters] = useState([]);
   const [remittersLoading, setRemittersLoading] = useState(true);
@@ -91,7 +96,7 @@ export default function SettleByAdminForm({ userScheme, onClose, onSuccess }) {
     };
   }, [action]);
 
-  const settleable = Math.max(0, Number(userScheme.maturityAmount - userScheme.totalRedeemed) || 0);
+  const settleable = Math.max(0, Number(userScheme.maturityAmount) || 0);
   const investedAmount = userScheme.investmentAmount;
    const redeemAmount = userScheme.totalRedeemed;
   // const settleable = userScheme.planType == "FD" ? userScheme.investmentAmount + userScheme.totalProfit - userScheme.totalRedeemed : userScheme.maturityAmount- redeemAmount;
@@ -173,6 +178,7 @@ export default function SettleByAdminForm({ userScheme, onClose, onSuccess }) {
         remitterId,
         settlementType,
         amount: settlementAmount,
+        ...(transactionId ? { transactionId } : {}),
       };
     } else {
       if (!paymentDate || paymentDate > localToday()) {
@@ -205,6 +211,7 @@ export default function SettleByAdminForm({ userScheme, onClose, onSuccess }) {
         transactionRef: paymentMode === "CASH" ? null : transactionRef.trim(),
         receivedBy: paymentMode === "CASH" ? receivedBy.trim() : null,
         remarks: remarks.trim() || null,
+        ...(transactionId ? { transactionId } : {}),
       };
       proofFile = proof;
     }
@@ -248,7 +255,7 @@ export default function SettleByAdminForm({ userScheme, onClose, onSuccess }) {
               id="settlement-title"
               className="text-lg font-semibold text-white"
             >
-              Settle matured scheme
+              {transactionId ? "Settle withdrawal request" : "Settle matured scheme"}
             </h2>
             <p className="mt-1 text-sm text-slate-400">
               {userScheme.schemeName} · {userScheme.userName}

@@ -15,7 +15,8 @@ import {
 import { resolveMediaUrl } from "@/api/apiClient";
 import { formatDate } from "./taskConstants";
 import StatusPill from "./StatusPill";
-import { currency } from "../user-management/format";
+import { currency, dateFmt } from "../user-management/format";
+import { formatDateTime } from "@/app/plan/utils/planUtils";
 
 const PAGE_SIZES = [5, 10, 15, 25, 50, 100];
 
@@ -373,7 +374,7 @@ export default function TaskRecords({
                       <td className="px-4 py-4">
                         {isEnrollment ? (
                           <p className="text-slate-200">
-                            {formatDate(record.enrollmentDate)}
+                            {formatDateTime(record.enrollmentDate)}
                           </p>
                         ) : (
                           <div className="space-y-1">

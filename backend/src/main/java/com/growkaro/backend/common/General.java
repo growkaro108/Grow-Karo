@@ -425,8 +425,13 @@ public class General {
     }
 
     public int fequencyToMonths(String frequency, int tenure) {
-        // tenure to months conversion is not straightforward, as tenure is in days. We need to determine how many months are represented by the given frequency. For example, if the frequency is "monthly", then each period represents 1 month. If it's "quarterly", then each period represents 3 months, and so on.
-       int months=Math.floorDiv(tenure, 30); // approximate conversion of tenure in days to months, assuming 30 days per month. This is a simplification and may not be accurate for all cases.
+        // tenure to months conversion is not straightforward, as tenure is in days. We
+        // need to determine how many months are represented by the given frequency. For
+        // example, if the frequency is "monthly", then each period represents 1 month.
+        // If it's "quarterly", then each period represents 3 months, and so on.
+        int months = Math.floorDiv(tenure, 30); // approximate conversion of tenure in days to months, assuming 30 days
+                                                // per month. This is a simplification and may not be accurate for all
+                                                // cases.
         if (frequency == null || frequency.isBlank()) {
             throw new IllegalArgumentException("Frequency is required");
         }
@@ -435,10 +440,11 @@ public class General {
             case "monthly" -> months;
             case "quarterly" -> months / 3;
             case "half yearly", "halfyearly" -> months / 2;
-            case "yearly", "annually" ->months / 12;
+            case "yearly", "annually" -> months / 12;
             default -> throw new IllegalArgumentException("Unknown frequency: " + frequency);
         };
     }
+
     public int resolvePeriodDays(LocalDateTime enrollmentDay, String payoutFrequency, int tenure) {
         if (payoutFrequency == null || payoutFrequency.isBlank()) {
             throw new IllegalArgumentException("Payout frequency is required");
@@ -637,6 +643,12 @@ public class General {
                 .map(UserSchemeProfitLedger::getProfitAmount)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
+         BigDecimal settledProfit = us.getProfitLedger().stream()
+                                .filter(UserSchemeProfitLedger::isPaid)
+                                .map(UserSchemeProfitLedger::getProfitAmount)
+                                .reduce(BigDecimal.ZERO, BigDecimal::add)
+                                .setScale(2, RoundingMode.HALF_UP);
+
         List<UserSchemeReedemLedger> reedemLedgers = us.getReedemLedger();
 
         boolean isPension = "PENSION".equalsIgnoreCase(us.getScheme().getPlanType());
@@ -646,7 +658,7 @@ public class General {
                         .filter(reedemLedger -> reedemLedger.getStatus() == ReedeemStatus.COMPLETED
                                 || reedemLedger.getRedeemType() == RedeemType.INTEREST_REDEEM)
                         .map(UserSchemeReedemLedger::getRedeemAmount)
-                        .reduce(BigDecimal.ZERO, BigDecimal::add);
+                        .reduce(BigDecimal.ZERO, BigDecimal::add).add(settledProfit);
 
         BigDecimal schemeRedeem = isPension
                 ? countCompletedPensionPrincipalRedeemed(us)
@@ -783,9 +795,13 @@ public class General {
             BigDecimal interest = paidAmount.multiply(profitMultiplier);
             totalMaturity = paidAmount.add(interest);
         } else {
-            // int periodDays = resolvePeriodDays(bond.getEnrollmentDate(), bond.getScheme().getPayoutFrequency(),
-            //         bond.getScheme().getTenure());
-            int times = fequencyToMonths(bond.getScheme().getPayoutFrequency(), bond.getScheme().getTenure()); // Integer division floors automatically
+            // int periodDays = resolvePeriodDays(bond.getEnrollmentDate(),
+            // bond.getScheme().getPayoutFrequency(),
+            // bond.getScheme().getTenure());
+            int times = fequencyToMonths(bond.getScheme().getPayoutFrequency(), bond.getScheme().getTenure()); // Integer
+                                                                                                               // division
+                                                                                                               // floors
+                                                                                                               // automatically
 
             BigDecimal interestPerPeriod = paidAmount.multiply(profitMultiplier);
             totalMaturity = paidAmount.add(interestPerPeriod.multiply(BigDecimal.valueOf(times)));
