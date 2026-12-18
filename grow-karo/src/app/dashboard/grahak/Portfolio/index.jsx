@@ -5,9 +5,28 @@ import { fetchUserProfile } from "@/api/userApi";
 import { withdrawUserScheme } from "../../../../../services/grahakService";
 import { allRounderMessage } from "@/components/Message";
 import { userContext } from "@/context/UserContext";
-import ImageLightbox from "./ImageLightbox";
-import BondDetails from "./BondDetails";
-import PortfolioTable from "./PortfolioTable";
+import dynamic from "next/dynamic";
+// import ImageLightbox from "./ImageLightbox";
+//dessign proper loading screen for ImageLightbox
+const ImageLightbox = dynamic(() => import("./ImageLightbox"), {
+  loading: () => <div>Loading...</div>,
+  ssr: false,
+});
+
+// import BondDetails from "./BondDetails";
+//design proper loading screen for Bonddetails page
+const BondDetails = dynamic(() => import("./BondDetails"), {
+  loading: () => <div>Loading...</div>,
+  ssr: false,
+});
+
+// import PortfolioTable from "./PortfolioTable";
+const PortfolioTable = dynamic(() => import("./PortfolioTable"), {
+  loading: () => <div>Loading...</div>,
+});
+
+
+
 
 export default function Portfolio({ refresh, loading }) {
   const [selectedBond, setSelectedBond] = useState(null);

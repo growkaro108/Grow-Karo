@@ -50,7 +50,7 @@ export default function SchemeApproval() {
     notApproved: 0,
   });
   const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
+  const [pageSize, setPageSize] = useState(5);
   const [totalRequests, setTotalRequests] = useState(0);
   const [selectedRequest, setSelectedRequest] = useState(null);
   const [rejectTarget, setRejectTarget] = useState(null);
@@ -437,6 +437,7 @@ export default function SchemeApproval() {
         onClose={handleCloseAddBond}
         onSuccess={handleBondSuccess}
         showToast={showToast}
+        loadRequests={loadRequests}
       />
 
       <Toast toast={toast} />

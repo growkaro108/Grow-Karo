@@ -1,5 +1,11 @@
 "use client";
-import react, { createContext, useCallback, useEffect, useMemo, useState } from "react";
+import react, {
+  createContext,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import {
   allRounderMessage,
   confirmMessage,
@@ -105,7 +111,11 @@ export const UserProvider = ({ children }) => {
     try {
       // console.log("called")
 
-      const storedTransactions = storage.getWithTTL("transactions", null, "local");
+      const storedTransactions = storage.getWithTTL(
+        "transactions",
+        null,
+        "local",
+      );
       if (storedTransactions) {
         setTransactions(storedTransactions);
         return;
@@ -113,7 +123,7 @@ export const UserProvider = ({ children }) => {
       setIsLoading(true);
       const res = await getAllUserTransaction(userId);
       if (res.status === "success") {
-        //set transaction to storage with ttl of 1 min 
+        //set transaction to storage with ttl of 1 min
         storage.setWithTTL("transactions", res.data, "local", 60);
         setTransactions(res.data);
         return;
@@ -129,34 +139,45 @@ export const UserProvider = ({ children }) => {
     }
   }, [authUser]);
 
-  const getAllSchemes = useCallback(async (category) => {
-    try {
-      // console.log("scheme fetched from context");
-      const storedSchemes = storage.getWithTTL(`schemes:${category}`, null, "session");
-      if (storedSchemes) {
-        setSchemes(storedSchemes);
-        return;
+  const getAllSchemes = useCallback(
+    async (category) => {
+      try {
+        // console.log("scheme fetched from context");
+        const storedSchemes = storage.getWithTTL(
+          `schemes:${category}`,
+          null,
+          "session",
+        );
+        if (storedSchemes) {
+          setSchemes(storedSchemes);
+          return;
+        }
+        showLoader("Getting best scheme for you...");
+        const response = await getAllPlans(category);
+        // console.log("Api called")
+        if (response.status === "success") {
+          storage.setWithTTL(
+            `schemes:${category}`,
+            response.data,
+            "session",
+            60,
+          );
+          setSchemes(response.data ?? []);
+        } else {
+          allRounderMessage(response);
+        }
+      } catch (error) {
+        console.error("Failed to fetch plans:", error);
+        errorMessage("Something went wrong..");
+      } finally {
+        hideLoader();
       }
-      showLoader("Getting best scheme for you...");
-      const response = await getAllPlans(category);
-      // console.log("Api called")
-      if (response.status === "success") {
-        storage.setWithTTL(`schemes:${category}`, response.data, "session", 60);
-        setSchemes(response.data ?? []);
-
-      } else {
-        allRounderMessage(response);
-      }
-    } catch (error) {
-      console.error("Failed to fetch plans:", error);
-      errorMessage("Something went wrong..");
-    } finally {
-      hideLoader();
-    }
-  }, [hideLoader, showLoader]);
-
+    },
+    [hideLoader, showLoader],
+  );
 
   const logout = useCallback(async () => {
+    
     try {
       if (authUser?.id && authUser?.name) {
         let response = await confirmMessage(
@@ -251,9 +272,26 @@ export const UserProvider = ({ children }) => {
       setSchemes,
       schemes,
       hasPendingWithdrawal,
-      setHasPendingWithdrawal
+      setHasPendingWithdrawal,
     }),
-    [authUser, isLoading, logout, getUserDataFromContext, portfolio, updateUserPortfolio, fetchPortfolio, transactions, FetchTransactions, updateAuthUser, nominees, FetchNominees, nomineeId, getAllSchemes, schemes, hasPendingWithdrawal],
+    [
+      authUser,
+      isLoading,
+      logout,
+      getUserDataFromContext,
+      portfolio,
+      updateUserPortfolio,
+      fetchPortfolio,
+      transactions,
+      FetchTransactions,
+      updateAuthUser,
+      nominees,
+      FetchNominees,
+      nomineeId,
+      getAllSchemes,
+      schemes,
+      hasPendingWithdrawal,
+    ],
   );
   return (
     <userContext.Provider value={contexValue}>{children}</userContext.Provider>

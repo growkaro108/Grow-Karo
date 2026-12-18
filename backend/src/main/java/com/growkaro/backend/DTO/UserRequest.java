@@ -11,6 +11,7 @@ public record UserRequest( // userScheme
                 Boolean isApproved,
                 LocalDateTime requestDate,
                 String bondImageURL,
+                String bondNumber,
                 // scheme
                 String schemeName,
                 // user

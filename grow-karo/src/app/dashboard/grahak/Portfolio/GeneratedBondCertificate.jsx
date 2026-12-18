@@ -1,6 +1,6 @@
 "use client";
 
-import { lazy, Suspense, useEffect } from "react";
+import { forwardRef, lazy, Suspense, useEffect } from "react";
 
 const CERTIFICATES = {
   PENSION: lazy(() => import("@/certificate/PensionCertificate")),
@@ -61,12 +61,12 @@ function getCertificateType(bond) {
   return "DEFAULT";
 }
 
-export default function GeneratedBondCertificate({
+const GeneratedBondCertificate = forwardRef(function GeneratedBondCertificate({
   bond,
   userData,
   className,
   loading = false,
-}) {
+}, ref) {
   if (loading) {
     return <CertificateLoadingState className={className} />;
   }
@@ -82,6 +82,7 @@ export default function GeneratedBondCertificate({
   return (
     <Suspense fallback={<CertificateLoadingState className={className} />}>
       <Certificate
+        ref={ref}
         bond={bond}
         userData={userData}
         userName={userData?.name}
@@ -94,4 +95,6 @@ export default function GeneratedBondCertificate({
       />
     </Suspense>
   );
-}
+});
+
+export default GeneratedBondCertificate;

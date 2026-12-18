@@ -124,22 +124,25 @@ export default function StockGraph() {
   }
 
   return (
-    <div className="w-full h-72 mt-2 p-6 bg-white border border-slate-200/60 rounded-2xl shadow-sm">
-      <div className="flex items-center justify-between mb-6">
+    <div className="w-full h-80 mt-2 p-6 bg-white border border-emerald-900/10 rounded-2xl shadow-sm hover:border-emerald-800/25 hover:shadow-md transition-all duration-200 flex flex-col">
+      <div className="flex items-start sm:items-center justify-between gap-4 mb-5 shrink-0">
         <div>
-          <h3 className="text-sm font-bold text-slate-900">
+          <h3 className="text-sm font-bold text-slate-900 tracking-tight flex items-center gap-2">
+            <span className="h-2 w-2 rounded-full bg-emerald-700" />
             Stock Performance
           </h3>
-          <p className="text-xs text-slate-400 font-medium">
+          <p className="text-xs text-slate-500 font-medium mt-0.5 pl-4">
             Holdings over time
           </p>
         </div>
-        <span className="text-xs font-bold text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-lg">
+
+        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-800 bg-emerald-950/[0.06] border border-emerald-800/15 px-3 py-1 rounded-full whitespace-nowrap">
+          <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" />
           +26.3% This Month
         </span>
       </div>
 
-      <div className="w-full h-[calc(100%-3.5rem)]">
+      <div className="w-full flex-1 min-h-0">
         <Line options={options} data={chartData} />
       </div>
     </div>

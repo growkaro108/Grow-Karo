@@ -9,6 +9,8 @@ function ActionButton({
   handleOpenAddBond,
   req,
 }) {
+  const hasBondNumber = Boolean(req?.bondNumber?.trim());
+
   if (status) {
     return (
       <div style={{ display: "flex", gap: "8px" }}>
@@ -20,7 +22,7 @@ function ActionButton({
             Add amount
           </button>
         )} */}
-        {!req.bondImageURL ? (
+        {!hasBondNumber ? (
           <button
             className="sea-btn sea-btn-approve"
             onClick={() => handleOpenAddBond(req)}
@@ -140,7 +142,7 @@ export default function SchemeTable({
                       <div>
                         <div className="sea-user-name">{req.name}</div>
                         <div className="sea-user-meta">+91 {req.phone}</div>
-                        <div className="sea-user-meta">{req.email}</div>
+                        {/* <div className="sea-user-meta">{req.email}</div> */}
                       </div>
                     </div>
                   </td>

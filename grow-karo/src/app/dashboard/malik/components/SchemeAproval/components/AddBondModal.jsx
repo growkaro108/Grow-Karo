@@ -8,6 +8,7 @@ export default function AddBondModal({
   onClose,
   onSuccess,
   showToast,
+  loadRequests,
 }) {
   const [bondNumber, setBondNumber] = useState("");
   const [file, setFile] = useState(null);
@@ -72,8 +73,8 @@ export default function AddBondModal({
   };
 
   const handleSubmit = async () => {
-    if (!bondNumber.trim() || !file) {
-      showToast("error", "Both bond number and bond file are required.");
+    if (!bondNumber.trim()) {
+      showToast("error", "Bond number is required.");
       return;
     }
 
@@ -103,7 +104,7 @@ export default function AddBondModal({
 
       showToast("success", "Bond details added successfully.");
       onSuccess?.(response?.data);
-
+      await loadRequests();
       // Reset form state
       setBondNumber("");
       setFile(null);
@@ -116,7 +117,6 @@ export default function AddBondModal({
       setSubmitting(false);
     }
   };
-
   return (
     <div className="sea-overlay">
       <div className="sea-modal">
@@ -125,6 +125,10 @@ export default function AddBondModal({
             <h2 className="sea-modal-title">Add bond details</h2>
             <p className="sea-subtitle">
               {selectedRequest.name} &middot; {selectedRequest.schemeName}
+            </p>
+            <p className="sea-subtitle pt-1">
+              Intrest: {selectedRequest.profitPercentage}% &middot; Tenure:{" "}
+              {selectedRequest.tenureMonths} months
             </p>
           </div>
         </div>
@@ -146,7 +150,9 @@ export default function AddBondModal({
           </div>
 
           <div className="sea-field">
-            <label htmlFor="bondImage" className="sea-field-label">Bond file</label>
+            <label htmlFor="bondImage" className="sea-field-label">
+              Bond file
+            </label>
             {!preview ? (
               <label
                 htmlFor="bondImage"

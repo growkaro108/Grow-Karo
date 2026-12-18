@@ -15,7 +15,7 @@ export const STATUS_STYLES = {
     bg: "var(--danger-soft)",
   },
   notApproved: {
-    label: "Not Approved",
+    label: "Have No Bond",
     color: "var(--text-muted)",
     bg: "rgba(140,150,172,0.14)",
   },

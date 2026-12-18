@@ -71,28 +71,27 @@ public interface UserSchemeRepository extends JpaRepository<UserScheme, String> 
                         WHERE (:status = 'all'
                                 OR (:status = 'pending' AND us.isApproved = false)
                                 OR (:status = 'approved' AND us.isApproved = true
-                                        AND us.bondImageURL IS NOT NULL AND us.bondImageURL <> '')
+                                        AND us.bondNumber IS NOT NULL AND TRIM(us.bondNumber) <> '')
                                 OR (:status = 'notApproved'
-                                        AND (us.bondImageURL IS NULL OR us.bondImageURL = '')))
+                                        AND (us.bondNumber IS NULL OR TRIM(us.bondNumber) = '')))
                                 AND (:query = ''
                                         OR LOWER(us.user.name) LIKE LOWER(CONCAT('%', :query, '%'))
                                         OR LOWER(us.scheme.schemeName) LIKE LOWER(CONCAT('%', :query, '%')))
-                        ORDER BY CASE WHEN us.bondImageURL IS NULL OR us.bondImageURL = '' THEN 0 ELSE 1 END,
+                        ORDER BY CASE WHEN us.bondNumber IS NULL OR TRIM(us.bondNumber) = '' THEN 0 ELSE 1 END,
                                 us.requestDate DESC
-                        """,
-                        countQuery = """
-                                        SELECT COUNT(us)
-                                        FROM UserScheme us
-                                        WHERE (:status = 'all'
-                                                OR (:status = 'pending' AND us.isApproved = false)
-                                                OR (:status = 'approved' AND us.isApproved = true
-                                                        AND us.bondImageURL IS NOT NULL AND us.bondImageURL <> '')
-                                                OR (:status = 'notApproved'
-                                                        AND (us.bondImageURL IS NULL OR us.bondImageURL = '')))
-                                                AND (:query = ''
-                                                        OR LOWER(us.user.name) LIKE LOWER(CONCAT('%', :query, '%'))
-                                                        OR LOWER(us.scheme.schemeName) LIKE LOWER(CONCAT('%', :query, '%')))
-                                        """)
+                        """, countQuery = """
+                        SELECT COUNT(us)
+                        FROM UserScheme us
+                        WHERE (:status = 'all'
+                                OR (:status = 'pending' AND us.isApproved = false)
+                                OR (:status = 'approved' AND us.isApproved = true
+                                        AND us.bondNumber IS NOT NULL AND TRIM(us.bondNumber) <> '')
+                                OR (:status = 'notApproved'
+                                        AND (us.bondNumber IS NULL OR TRIM(us.bondNumber) = '')))
+                                AND (:query = ''
+                                        OR LOWER(us.user.name) LIKE LOWER(CONCAT('%', :query, '%'))
+                                        OR LOWER(us.scheme.schemeName) LIKE LOWER(CONCAT('%', :query, '%')))
+                        """)
         Page<UserScheme> findEnrollmentRequests(
                         @Param("status") String status,
                         @Param("query") String query,
@@ -104,13 +103,14 @@ public interface UserSchemeRepository extends JpaRepository<UserScheme, String> 
         @Query("""
                         SELECT COUNT(us) FROM UserScheme us
                         WHERE us.isApproved = true
-                                AND us.bondImageURL IS NOT NULL AND us.bondImageURL <> ''
+                          AND us.bondNumber IS NOT NULL
+                          AND TRIM(us.bondNumber) <> ''
                         """)
         long countApprovedEnrollmentRequests();
 
         @Query("""
                         SELECT COUNT(us) FROM UserScheme us
-                        WHERE us.bondImageURL IS NULL OR us.bondImageURL = ''
+                        WHERE us.bondNumber IS NULL OR TRIM(us.bondNumber) = ''
                         """)
         long countEnrollmentRequestsWithoutBond();
 

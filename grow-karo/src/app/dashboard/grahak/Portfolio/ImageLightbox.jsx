@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { Download, ImageOff, X } from "lucide-react";
 import { resolveMediaUrl } from "@/api/apiClient";
+import { errorMessage } from "@/components/Message";
 import GeneratedBondCertificate, {
   CertificateLoadingState,
 } from "./GeneratedBondCertificate";
@@ -18,7 +19,14 @@ export default function ImageLightbox({
   const [downloading, setDownloading] = useState(false);
   const [imgError, setImgError] = useState(false);
   const [imgLoading, setImgLoading] = useState(true);
+  const [systemCertificateReady, setSystemCertificateReady] = useState(false);
+  const certificateRef = useRef(null);
   const mainImage = resolveMediaUrl(bond.bondImageURL);
+  const uploadedPdf = resolveMediaUrl(bond.bondPdfUrl);
+  const uploadedImage = imgError ? null : mainImage;
+  const canDownload = Boolean(
+    uploadedPdf || uploadedImage || (bond.isApproved && systemCertificateReady),
+  );
 
   useEffect(() => {
     const onKey = (event) => event.key === "Escape" && onClose();
@@ -26,29 +34,53 @@ export default function ImageLightbox({
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
+  const setCertificateRef = useCallback((element) => {
+    certificateRef.current = element;
+    setSystemCertificateReady(Boolean(element));
+  }, []);
+
   const handleDownload = useCallback(async () => {
-    const downloadUrl = resolveMediaUrl(bond.bondPdfUrl || bond.bondImageURL);
-    if (!downloadUrl) return;
     setDownloading(true);
     try {
-      const response = await fetch(downloadUrl);
-      if (!response.ok) throw new Error("Failed to download bond");
-      const blob = await response.blob();
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = bond.bondPdfUrl
-        ? `${bond.bondNumber || "bond"}.pdf`
-        : `${bond.bondNumber || "bond-image"}.png`;
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      if (uploadedPdf || uploadedImage) {
+        const downloadUrl = uploadedPdf || uploadedImage;
+        const response = await fetch(downloadUrl);
+        if (!response.ok) throw new Error("Failed to download bond");
+        const blob = await response.blob();
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = uploadedPdf
+          ? `${bond.bondNumber || "bond"}.pdf`
+          : `${bond.bondNumber || "bond-image"}.png`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      } else {
+        if (!certificateRef.current) {
+          throw new Error("The generated bond certificate is not ready yet.");
+        }
+        if (document.fonts?.ready) await document.fonts.ready;
+        const { downloadSvgAsPdf } = await import("@/app/dashboard/malik/utils");
+        await downloadSvgAsPdf(
+          certificateRef.current,
+          bond.bondNumber || bond.userSchemeId || "bond-certificate",
+          { scale: 3 },
+        );
+      }
+    } catch (error) {
+      console.error("Failed to download bond certificate:", error);
+      errorMessage("Couldn't download the bond certificate. Please try again.");
     } finally {
       setDownloading(false);
     }
-  }, [bond.bondPdfUrl, bond.bondImageURL, bond.bondNumber]);
-
-
-
+  }, [
+    bond.bondNumber,
+    bond.userSchemeId,
+    uploadedImage,
+    uploadedPdf,
+  ]);
 
   return (
     <div
@@ -83,6 +115,7 @@ export default function ImageLightbox({
             bond.isApproved ? (
               <div className="max-h-[65vh] w-full max-w-lg overflow-y-auto rounded-lg bg-white shadow-sm">
                 <GeneratedBondCertificate
+                  ref={setCertificateRef}
                   bond={bond}
                   userData={userData}
                   loading={profileLoading}
@@ -139,7 +172,7 @@ export default function ImageLightbox({
           <button
             type="button"
             onClick={handleDownload}
-            disabled={imgError || !mainImage || downloading}
+            disabled={!canDownload || downloading}
             className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 rounded-lg"
           >
             <Download size={16} />

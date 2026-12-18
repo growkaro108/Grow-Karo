@@ -16,6 +16,7 @@ export const AdminContextProvider = ({ children }) => {
   const [issuesData, setIssuesData] = useState([]);
   const [toast, setToast] = useState(null);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [malik,setMalik]=useState()
   
   const adminEmails = (process.env.NEXT_PUBLIC_ADMIN_EMAILS ?? "")
     .split(",")
@@ -72,8 +73,9 @@ export const AdminContextProvider = ({ children }) => {
       showToast,
       unreadCount,
       setUnreadCount,
+      malik,setMalik
     }),
-    [malikNotification, codes, isLoading, LoadCodes, issuesData, loadIssues, adminEmails, toast, unreadCount],
+    [malikNotification, codes, isLoading, LoadCodes, issuesData, loadIssues, adminEmails, toast, unreadCount, malik],
   );
 
   return (
