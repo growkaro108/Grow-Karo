@@ -2,6 +2,7 @@ package com.growkaro.backend.service;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -122,7 +123,7 @@ public class UserAPIService {
     }
 
     // @Cacheable(value = "testApis", key = "#id")
-    public Object testApis(int var) {
+    public Object testApis() {
         try {
             // User u =
             // userRepository.findByEmail("vikaskumar01997@gmail.com").orElse(null);
@@ -145,9 +146,8 @@ public class UserAPIService {
             // return general.getDistinctSchemeCategories();
             // return "Test API executed successfully";
             // return Math.floorDiv(var, 30);
-
-          return  userRepository.findByQueryAndRole(
-                    "", "all", Role.GRAHAK, PageRequest.of(0, 10, Sort.by(Sort.Direction.DESC, "updatedAt")));
+            LocalDate today=LocalDate.now(ZoneId.of("Asia/Kolkata"));
+          return  general.settingUserSchemeStatus(null,today,today.plusDays(31));
         } catch (Exception e) {
             log.error("Failed to set user status active", e.getLocalizedMessage());
             return e.getMessage();

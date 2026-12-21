@@ -44,6 +44,7 @@ import com.growkaro.backend.entity.UserSchemeProfitLedger;
 import com.growkaro.backend.entity.UserSchemeReedemLedger;
 import com.growkaro.backend.entity.UserSchemeReedemLedger.RedeemType;
 import com.growkaro.backend.entity.UserSchemeReedemLedger.ReedeemStatus;
+import com.growkaro.backend.enums.UserSchemeStatus;
 import com.growkaro.backend.repository.ReedemLedgerRepository;
 import com.growkaro.backend.repository.SchemeRepository;
 import com.growkaro.backend.repository.UserRepository;
@@ -491,7 +492,7 @@ public class General {
         User u = us.getUser();
         return new UserRequest(us.getUserSchemeId(), us.getPaidAmount(), us.getEnrollmentDate(),
                 us.getIsApproved(),
-                us.getRequestDate(), us.getBondImageURL(),us.getBondNumber(), s.getSchemeName(), u.getName(),
+                us.getRequestDate(), us.getBondImageURL(), us.getBondNumber(), s.getSchemeName(), u.getName(),
                 u.getEmail(), u.getPhone(), s.getPlanType(),
                 us.getContractTotalInterestPercentage() == null
                         ? s.getProfitPercentage()
@@ -643,11 +644,11 @@ public class General {
                 .map(UserSchemeProfitLedger::getProfitAmount)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-         BigDecimal settledProfit = us.getProfitLedger().stream()
-                                .filter(UserSchemeProfitLedger::isPaid)
-                                .map(UserSchemeProfitLedger::getProfitAmount)
-                                .reduce(BigDecimal.ZERO, BigDecimal::add)
-                                .setScale(2, RoundingMode.HALF_UP);
+        BigDecimal settledProfit = us.getProfitLedger().stream()
+                .filter(UserSchemeProfitLedger::isPaid)
+                .map(UserSchemeProfitLedger::getProfitAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add)
+                .setScale(2, RoundingMode.HALF_UP);
 
         List<UserSchemeReedemLedger> reedemLedgers = us.getReedemLedger();
 
@@ -992,6 +993,20 @@ public class General {
     @Cacheable(value = "distinctSchemeCategories", key = "'distinctSchemeCategories'", unless = "#result == null || #result.isEmpty()")
     public List<String> getDistinctSchemeCategories() {
         return schemeRepository.findAllDistinctCategories();
+    }
+
+    public UserScheme settingUserSchemeStatus(UserScheme userScheme, LocalDate today, LocalDate maturityDate) {
+        if (maturityDate.isAfter(today)) {
+            // Maturity date abhi aayi nahi hai (aaj ke baad hai)
+            userScheme.setStatus(UserSchemeStatus.ACTIVE);
+        } else if (!today.isAfter(maturityDate.plusDays(30))) {
+            // Aaj maturity date par hai ya maturity date ke 30 din ke andar hai
+            userScheme.setStatus(UserSchemeStatus.MATURED);
+        } else {
+            // Maturity date ko 30 din se zyada ho chuke hain
+            userScheme.setStatus(UserSchemeStatus.WITHDRAWN);
+        }
+        return userScheme;
     }
 
 }

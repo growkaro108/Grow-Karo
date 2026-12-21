@@ -67,10 +67,10 @@ public class UserAPIController {
         this.notificationBroadcaster = notificationBroadcaster;
         this.jwtService = jwtService;
     }
-    @GetMapping("/test/{var}")
-    public Object test(@PathVariable(required = false) int var) {
+    @GetMapping("/test")
+    public Object test() {
 
-        return userAPIService.testApis(var);
+        return userAPIService.testApis();
         // return null;
     }
 

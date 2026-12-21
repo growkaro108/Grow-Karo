@@ -501,6 +501,7 @@ public class AdminAPIService {
         User userRef = userRepository.getReferenceById(request.userId());
         Nominee nomineeRef = nomineeRepository.getReferenceById(request.nomineeId());
 
+        LocalDate today = LocalDate.now(IST);
         LocalDateTime enrollmentDate = LocalDateTime.of(request.paidDate(), LocalTime.now(IST));
         LocalDate maturityDate = (request.maturityDate() == null)
                 ? general.calculateMaturityDate(enrollmentDate, scheme.getTenure())
@@ -518,7 +519,7 @@ public class AdminAPIService {
 
         userScheme = general.settingNextPayoutDate(userScheme);
 
-        userSchemeRepository.saveAndFlush(userScheme);
+        userSchemeRepository.saveAndFlush(general.settingUserSchemeStatus(userScheme, today, maturityDate));
 
         return general.response("success", "FD scheme added to user successfully",
                 UserSchemeResponse.toUserSchemeResponse(userScheme));
@@ -2117,7 +2118,7 @@ public class AdminAPIService {
         }
         LocalDate maturityCutoff = LocalDate.now().plusDays(days);
         List<UserScheme> rawUsers = userSchemeRepository.debugDateStatus(maturityCutoff,
-                List.of(UserSchemeStatus.WITHDRAWN, UserSchemeStatus.SETTLED));
+                List.of(UserSchemeStatus.WITHDRAWN, UserSchemeStatus.SETTLED, UserSchemeStatus.PENDING));
         List<NearMaturityUserSchemeResponse> mapped = rawUsers.stream()
                 .map(NearMaturityUserSchemeResponse::fromUserScheme).toList();
         return PagedResponse.from(mapped, pageable.getPageNumber(), pageable.getPageSize());
