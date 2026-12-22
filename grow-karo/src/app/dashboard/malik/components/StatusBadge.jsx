@@ -47,6 +47,7 @@ export function StatusBadge({ status }) {
     processed: "bg-indigo-500/10 text-indigo-400 ring-indigo-500/30",
     remitter_added: "bg-emerald-500/10 text-emerald-400 ring-emerald-500/30",
     withdrawal: "bg-amber-500/10 text-amber-400 ring-amber-500/30",
+    account_updated: "bg-fuchsia-500/10 text-fuchsia-400 ring-fuchsia-500/30"
   };
 
   const label = status.replace("_", " ");

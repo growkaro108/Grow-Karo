@@ -221,13 +221,13 @@ function Filter({
             setToDate={setToDate}
           />
         }
-        <AnimatedDropdown
+        {/* <AnimatedDropdown
           label="Status"
           options={STATUS_FILTERS}
           value={statusFilter}
           onChange={setStatusFilter}
           accentColor="indigo"
-        />
+        /> */}
 
         {hasActiveFilters && (
           <button

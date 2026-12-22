@@ -24,6 +24,7 @@ export default function LiveLogsPanel({
   hasActiveFilters,
   clearFilters,
   PROCESS_FILTERS,
+  debouncedValue,
 }) {
   const { items: feed, connectionStatus } = useEventStream({
     endpoint: buildSseUrl("admin/activity-logs/stream"),
@@ -35,7 +36,7 @@ export default function LiveLogsPanel({
   });
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = debouncedValue;
     return feed.filter((event) => {
       const matchesQuery = q === "" || event.name?.toLowerCase().includes(q);
       const matchesProcess =
@@ -45,7 +46,7 @@ export default function LiveLogsPanel({
         statusFilter === "all" || event.status === statusFilter;
       return matchesQuery && matchesProcess && matchesStatus;
     });
-  }, [feed, query, processFilter, statusFilter]);
+  }, [debouncedValue, feed, processFilter, statusFilter]);
 
   const statusMeta = {
     live: {

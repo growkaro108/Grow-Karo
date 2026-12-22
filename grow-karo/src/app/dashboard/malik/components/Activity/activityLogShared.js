@@ -4,6 +4,8 @@
 /* two views stay visually + semantically in sync.       */
 /* ---------------------------------------------------- */
 
+import { useEffect, useState } from "react";
+
 export const PROCESS_FILTERS = [{ id: "all", label: "All" }];
 
 export const STATUS_FILTERS = [
@@ -118,3 +120,4 @@ export function mapBackendLog(log) {
     raw: log,
   };
 }
+

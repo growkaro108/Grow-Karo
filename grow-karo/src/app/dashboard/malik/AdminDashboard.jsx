@@ -155,7 +155,7 @@ export default function AdminPanel() {
     [allowedTabs, isEmployee],
   );
   const initialTab = navItems[0]?.id ?? "overview";
-  const [requestedTab, setRequestedTab] = useState(() => isEmployee ? initialTab : "approvals");
+  const [requestedTab, setRequestedTab] = useState(() => isEmployee ? initialTab : "activity");
   const activeTab = isEmployee && !navItems.some((item) => item.id === requestedTab)
     ? initialTab
     : requestedTab;

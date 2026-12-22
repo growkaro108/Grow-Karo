@@ -3,6 +3,8 @@ package com.growkaro.backend.service;
 import com.growkaro.backend.repository.ReedemLedgerRepository;
 import java.math.BigDecimal;
 import java.security.SecureRandom;
+import java.sql.Connection;
+import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -25,6 +27,7 @@ import java.util.stream.Collectors;
 import java.util.function.Function;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
+import java.io.File;
 import java.io.IOException;
 
 import javax.imageio.IIOImage;
@@ -54,6 +57,8 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
+import java.lang.management.ManagementFactory;
+import java.lang.management.MemoryUsage;
 import java.nio.charset.StandardCharsets;
 
 import com.growkaro.backend.DRO.UserRegister;
@@ -74,6 +79,7 @@ import com.growkaro.backend.DRO.UserSchemeReedemLedgerRequest;
 import com.growkaro.backend.DTO.AddedRemitter;
 import com.growkaro.backend.DTO.AdminTransactionResponse;
 import com.growkaro.backend.DTO.AdminUser;
+import com.growkaro.backend.DTO.ApiRequestMetrics;
 import com.growkaro.backend.DTO.IssueResponse;
 import com.growkaro.backend.DTO.NearMaturityUserSchemeResponse;
 import com.growkaro.backend.DTO.NomineeResponse;
@@ -124,6 +130,9 @@ import com.growkaro.backend.repository.SupportIssueRepository;
 import com.growkaro.backend.repository.TransactionRepository;
 import com.growkaro.backend.repository.UserRepository;
 import com.growkaro.backend.repository.UserSchemeRepository;
+import com.zaxxer.hikari.HikariDataSource;
+import com.zaxxer.hikari.HikariPoolMXBean;
+
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import lombok.extern.slf4j.Slf4j;
@@ -167,6 +176,8 @@ public class AdminAPIService {
     private final TransactionService transactionService;
     private final NomineeRepository nomineeRepository;
     private final SchemeAuditRepository schemeAuditRepository;
+    private final HikariDataSource dataSource;
+    private final ApiRequestMetrics apiRequestMetrics;
     @PersistenceContext
     private EntityManager entityManager;
 
@@ -179,7 +190,8 @@ public class AdminAPIService {
             NotificationRepository notificationRepository, General general,
             CrucialNotificationService crucialNotificationService, EmailService emailService,
             TransactionService transactionService, NomineeRepository nomineeRepository,
-            SchemeAuditRepository schemeAuditRepository, EntityManager entityManager) {
+            SchemeAuditRepository schemeAuditRepository, EntityManager entityManager, HikariDataSource dataSource,
+            ApiRequestMetrics apiRequestMetrics) {
         this.reedemLedgerRepository = reedemLedgerRepository;
         this.profitLedgerRepository = profitLedgerRepository;
         this.userRepository = userRepository;
@@ -200,6 +212,8 @@ public class AdminAPIService {
         this.nomineeRepository = nomineeRepository;
         this.entityManager = entityManager;
         this.schemeAuditRepository = schemeAuditRepository;
+        this.dataSource = dataSource;
+        this.apiRequestMetrics = apiRequestMetrics;
     }
 
     // create a new scheme
@@ -2017,6 +2031,7 @@ public class AdminAPIService {
                 return point;
             }).toList();
 
+            List<Map<String, Object>> health = getSystemHealth();
             Map<String, Object> result = new java.util.LinkedHashMap<>();
             result.put("totalAUM", totalAUM);
             result.put("activeInvestors", activeInvestors);
@@ -2026,6 +2041,7 @@ public class AdminAPIService {
             result.put("inflowData", inflowData);
             result.put("statusBreakdown", statusBreakdown);
             result.put("schemeAUM", schemeAUM);
+            result.put("health", health);
             return result;
         } catch (Exception e) {
             log.error("Error while fetching overview stats: " + e.getMessage());
@@ -2034,6 +2050,93 @@ public class AdminAPIService {
 
     }
 
+    public List<Map<String, Object>> getSystemHealth() {
+        // Real database check
+        boolean dbUp;
+        try (Connection connection = dataSource.getConnection()) {
+            dbUp = connection.isValid(2);
+        } catch (SQLException | RuntimeException e) {
+            dbUp = false;
+        }
+
+        // Connection pool
+        HikariPoolMXBean connectionPool = dataSource.getHikariPoolMXBean();
+        int activeConnections = connectionPool.getActiveConnections();
+        int idleConnections = connectionPool.getIdleConnections();
+        int waitingThreads = connectionPool.getThreadsAwaitingConnection();
+        int maxConnections = dataSource.getMaximumPoolSize();
+        double poolLoadPercent = (double) activeConnections * 100 / maxConnections;
+
+        // API metrics
+        ApiRequestMetrics.Snapshot apiMetrics = apiRequestMetrics.snapshot();
+        double errorRate = apiMetrics.serverErrorRatePercent();
+
+        // JVM heap memory
+        MemoryUsage heap = ManagementFactory.getMemoryMXBean().getHeapMemoryUsage();
+        long heapMax = heap.getMax() > 0 ? heap.getMax() : heap.getCommitted();
+        double heapPercent = (double) heap.getUsed() * 100 / heapMax;
+
+        // Disk space (change "." to your data or log directory if needed)
+        File disk = new File(".");
+        long diskTotal = disk.getTotalSpace();
+        long diskFree = disk.getUsableSpace();
+        double diskUsedPercent = diskTotal > 0
+                ? (double) (diskTotal - diskFree) * 100 / diskTotal
+                : 0;
+
+        return List.of(
+                healthItem("Database", dbUp ? "Connected" : "Down", dbUp ? "ok" : "warn"),
+                healthItem("DB pool load",
+                        String.format(Locale.ROOT, "%.0f%%", poolLoadPercent),
+                        poolLoadPercent >= 80 ? "warn" : "ok"),
+                healthItem("DB connections (active/idle/max)",
+                        activeConnections + " / " + idleConnections + " / " + maxConnections,
+                        activeConnections >= maxConnections ? "warn" : "ok"),
+                healthItem("DB threads waiting",
+                        String.valueOf(waitingThreads),
+                        waitingThreads > 0 ? "warn" : "ok"),
+                healthItem("API latency (5m avg)",
+                        apiMetrics.requestCount() == 0
+                                ? "No requests"
+                                : String.format(Locale.ROOT, "%.0f ms", apiMetrics.averageLatencyMillis()),
+                        apiMetrics.averageLatencyMillis() >= 1000 ? "warn" : "ok"),
+                healthItem("API error rate (5xx)",
+                        String.format(Locale.ROOT, "%.1f%% (%d/%d)", errorRate,
+                                apiMetrics.serverErrorCount(), apiMetrics.requestCount()),
+                        errorRate >= 5 ? "warn" : "ok"),
+                healthItem("API requests / min (5m)",
+                        String.format(Locale.ROOT, "%.1f/min", apiMetrics.requestsPerMinute()),
+                        "ok"),
+                healthItem("JVM heap memory",
+                        String.format(Locale.ROOT, "%.0f%% (%d / %d MB)", heapPercent,
+                                heap.getUsed() / (1024 * 1024), heapMax / (1024 * 1024)),
+                        heapPercent >= 85 ? "warn" : "ok"),
+                healthItem("Disk space",
+                        diskTotal > 0
+                                ? String.format(Locale.ROOT, "%.0f%% used (%.1f GB free)",
+                                        diskUsedPercent, diskFree / (1024.0 * 1024 * 1024))
+                                : "Unknown",
+                        diskTotal == 0 || diskUsedPercent >= 85 ? "warn" : "ok"),
+                healthItem("Backend uptime",
+                        formatUptime(ManagementFactory.getRuntimeMXBean().getUptime()),
+                        "ok"));
+    }
+
+    private Map<String, Object> healthItem(String label, String value, String status) {
+        Map<String, Object> item = new LinkedHashMap<>();
+        item.put("label", label);
+        item.put("value", value);
+        item.put("status", status);
+        return item;
+    }
+
+    private String formatUptime(long uptimeMillis) {
+        long totalMinutes = uptimeMillis / 60_000;
+        long days = totalMinutes / (24 * 60);
+        long hours = (totalMinutes % (24 * 60)) / 60;
+        long minutes = totalMinutes % 60;
+        return String.format(Locale.ROOT, "%dd %dh %dm", days, hours, minutes);
+    }
     // pending--------------------------------------------------------------------------------------------------------
 
     // @Cacheable(value = "adminDashboard", key = "#range ?: 'default'")
@@ -2241,6 +2344,7 @@ public class AdminAPIService {
         }
         if (userScheme.getStatus() != UserSchemeStatus.MATURED
                 && !(requestedTransaction != null && userScheme.getStatus() == UserSchemeStatus.WITHDRAWN)) {
+                    // System.out.println("status is: "+ userScheme.getStatus());
             return general.response("error", "Only matured schemes can be settled", null);
         }
         boolean hasOutstandingRedemption = requestedTransaction == null

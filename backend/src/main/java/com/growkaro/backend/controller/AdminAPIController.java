@@ -44,6 +44,7 @@ import com.growkaro.backend.DTO.SchemeUpdateHistory;
 import com.growkaro.backend.DTO.SearchUser;
 import com.growkaro.backend.DTO.UserFullDetails;
 import com.growkaro.backend.common.General;
+import com.growkaro.backend.common.BackendHealthBroadcaster;
 import com.growkaro.backend.common.NotificationBroadcaster;
 import com.growkaro.backend.entity.Notification.ReceiverType;
 import com.growkaro.backend.entity.User;
@@ -69,6 +70,7 @@ public class AdminAPIController {
     private final EmailService emailService;
     private final General general;
     private final NotificationBroadcaster notificationBroadcaster;
+    private final BackendHealthBroadcaster backendHealthBroadcaster;
     private final CrucialNotificationService crucialNotificationService;
     private final SystemSettingsService systemSettingsService;
 
@@ -77,12 +79,13 @@ public class AdminAPIController {
     private static final long MAX_FILE_SIZE_BYTES = 2L * 1024 * 1024;
 
     public AdminAPIController(AdminAPIService adminAPIService, EmailService emailService, General general,
-            NotificationBroadcaster notificationBroadcaster, CrucialNotificationService crucialNotificationService,
-            SystemSettingsService systemSettingsService) {
+            NotificationBroadcaster notificationBroadcaster, BackendHealthBroadcaster backendHealthBroadcaster,
+            CrucialNotificationService crucialNotificationService, SystemSettingsService systemSettingsService) {
         this.adminAPIService = adminAPIService;
         this.emailService = emailService;
         this.general = general;
         this.notificationBroadcaster = notificationBroadcaster;
+        this.backendHealthBroadcaster = backendHealthBroadcaster;
         this.crucialNotificationService = crucialNotificationService;
         this.systemSettingsService = systemSettingsService;
     }
@@ -96,6 +99,11 @@ public class AdminAPIController {
             log.error("Failed to fetch overview stats: {}", e.getMessage());
             return ResponseEntity.internalServerError().body(general.response("error", e.getMessage(), null));
         }
+    }
+
+    @GetMapping(value = "/overview/health/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public SseEmitter streamOverviewHealth() {
+        return backendHealthBroadcaster.subscribe();
     }
 
     @PostMapping("/scheme/create")

@@ -4,6 +4,7 @@ import { getAllLogTypes } from "../../../../../../services/malikService";
 import { PROCESS_FILTERS } from "./activityLogShared";
 import dynamic from "next/dynamic";
 import TabLoader from "@/loader/TabLoader";
+import { sanitizeQuery } from "../user-management/format";
 const LiveLogsPanel = dynamic(() => import("./LiveLogsPanel"), {
   loading: () => <TabLoader message="Loading live logs..." />,
   ssr: false,
@@ -36,6 +37,7 @@ export default function ActivityTab({
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [page, setPage] = useState(0);
+  const [debouncedValue, setDebouncedValue] = useState("");
   //get all distint type from db
   const [processFilters, setProcessFilters] = useState(PROCESS_FILTERS);
   //active process filter
@@ -53,13 +55,14 @@ export default function ActivityTab({
     setPage(0);
   }, []);
 
-  const handleQueryChange = useCallback(
-    (value) => {
-      setQuery(value);
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedValue(query);
       resetPage();
-    },
-    [resetPage],
-  );
+    }, 300);
+
+    return () => clearTimeout(timer);
+  }, [query, resetPage]);
 
   const handleProcessFilterChange = useCallback(
     (value) => {
@@ -129,10 +132,11 @@ export default function ActivityTab({
             key={id}
             type="button"
             onClick={() => setActiveView(id)}
-            className={`flex items-center gap-1.5 rounded-lg px-4 py-1.5 text-sm font-medium font-body transition-colors ${activeView === id
-              ? "bg-emerald-500/15 text-emerald-400 ring-1 ring-emerald-500/30"
-              : "text-slate-400 hover:text-slate-200"
-              }`}
+            className={`flex items-center gap-1.5 rounded-lg px-4 py-1.5 text-sm font-medium font-body transition-colors ${
+              activeView === id
+                ? "bg-emerald-500/15 text-emerald-400 ring-1 ring-emerald-500/30"
+                : "text-slate-400 hover:text-slate-200"
+            }`}
           >
             <Icon className="h-3.5 w-3.5" />
             {label}
@@ -146,8 +150,9 @@ export default function ActivityTab({
           apiBaseUrl={apiBaseUrl}
           getToken={getToken}
           onSelectLog={setSelectedLog}
+          debouncedValue={debouncedValue}
           query={query}
-          setQuery={handleQueryChange}
+          setQuery={setQuery}
           processFilter={processFilter}
           setProcessFilter={handleProcessFilterChange}
           statusFilter={statusFilter}
@@ -164,8 +169,9 @@ export default function ActivityTab({
           getToken={getToken}
           onSelectLog={setSelectedLog}
           active={activeView === "recent"}
+          debouncedValue={debouncedValue}
           query={query}
-          setQuery={handleQueryChange}
+          setQuery={setQuery}
           processFilter={processFilter}
           setProcessFilter={handleProcessFilterChange}
           statusFilter={statusFilter}

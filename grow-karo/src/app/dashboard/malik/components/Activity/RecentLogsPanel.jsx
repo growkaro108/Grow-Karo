@@ -51,6 +51,7 @@ export default function RecentLogsPanel({
   page,
   setPage,
   PROCESS_FILTERS,
+  debouncedValue
 }) {
   // NOTE: param names (page/size/sort/from/to/type/status/query) assume a
   // Spring Data-style admin endpoint. Rename these to match your actual
@@ -64,9 +65,9 @@ export default function RecentLogsPanel({
       to: toEndOfDayIso(dateTo),
       type: processFilter !== "all" ? processFilter : undefined,
       status: statusFilter !== "all" ? statusFilter : undefined,
-      query: query.trim() || undefined,
+      query: debouncedValue || undefined,
     }),
-    [page, dateFrom, dateTo, processFilter, statusFilter, query],
+    [page, dateFrom, dateTo, processFilter, statusFilter, debouncedValue],
   );
 
   const { items, totalPages, totalElements, status, error, refetch } =
@@ -85,7 +86,7 @@ export default function RecentLogsPanel({
   // names), search/filtering still works against the fetched page. This
   // mirrors LiveLogsPanel's filtering so behavior is consistent everywhere.
   const filteredItems = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = debouncedValue;
     return items.filter((event) => {
       const matchesQuery = q === "" || event.name?.toLowerCase().includes(q);
       const matchesProcess =
@@ -95,7 +96,7 @@ export default function RecentLogsPanel({
         statusFilter === "all" || event.status === statusFilter;
       return matchesQuery && matchesProcess && matchesStatus;
     });
-  }, [items, query, processFilter, statusFilter]);
+  }, [debouncedValue, items, processFilter, statusFilter]);
 
   const isLoading = status === "loading";
 
